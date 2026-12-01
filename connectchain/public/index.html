@@ -83,6 +83,7 @@ html.redalert{transition:filter 2s;filter:sepia(1) saturate(7) hue-rotate(-45deg
 .stlab{position:absolute;top:14px;left:0;right:0;text-align:center;color:#fde68a;text-shadow:0 0 16px #b45309,0 3px 0 #451a03,0 0 6px #000;z-index:9999;animation:tedrop .5s ease-out}.stlab .t1{font-size:min(8vw,64px);letter-spacing:5px}.stlab .t2{font-size:min(4vw,28px)}
 
 #telayer{position:fixed;inset:0;z-index:160;pointer-events:none;display:none;overflow:hidden}
+.tesub{display:block;width:max-content;max-width:94vw;margin-left:auto;margin-right:auto;font-size:.45em;letter-spacing:2px;color:#fff;background:rgba(0,0,0,.72);border:3px solid #fde047;border-radius:99px;padding:2px 22px;margin-top:6px;text-shadow:none;font-weight:900}
 #tebar{position:fixed;top:14px;left:0;right:0;text-align:center;z-index:170;display:none;font-size:min(8vw,72px);color:#fde047;text-shadow:0 0 18px #f59e0b,0 4px 0 #92400e;letter-spacing:4px;animation:tedrop .5s ease-out;pointer-events:none;white-space:nowrap}
 @keyframes tedrop{from{transform:translateY(-150%);opacity:0}}
 .coin{position:absolute;pointer-events:auto;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none;animation:cpop .25s ease-out,cbob 1s .25s ease-in-out infinite}
@@ -778,7 +779,7 @@ function turkeyEvent(m){if(teBusy)return;teBusy=true;coinPos={};const W=innerWid
 const evCards={};
 function evReq(m){const box=$('evreqs')||(()=>{const b=document.createElement('div');b.id='evreqs';document.body.appendChild(b);return b})();if(evCards[m.id])return;const d=document.createElement('div');d.className='evreq';d.innerHTML=`<b>${esc(m.dn||m.from)}</b> wants to spawn a <b>🦃 Turkey Event</b><div style="display:flex;gap:8px;margin-top:8px"><button class="go" style="flex:1">Accept</button><button class="no" style="flex:1">Deny</button></div>`;const[b1,b2]=d.querySelectorAll('button');b1.onclick=()=>{send({t:'evresp',id:m.id,ok:true});evGone(m.id)};b2.onclick=()=>{send({t:'evresp',id:m.id,ok:false});evGone(m.id)};box.appendChild(d);evCards[m.id]=d;setTimeout(()=>evGone(m.id),60000)}
 function evGone(id){const d=evCards[id];if(d){d.remove();delete evCards[id]}}
-function tokenEvent(m){if(teBusy)return;teBusy=true;const L=$('telayer'),bar=$('tebar');L.innerHTML='';L.style.display='block';coinPos={};
+function tokenEvent(m){if(teBusy)return;teBusy=true;const L=$('telayer'),bar=$('tebar');bar.innerHTML='TOKEN EXPLOSION<div class="tesub">'+(m.how=='bought'?'Bought':'Spawned')+' by '+esc(m.by||'someone')+'</div>';L.innerHTML='';L.style.display='block';coinPos={};
  const base='position:absolute;left:0;top:42vh;height:16vh;width:auto;transform:translateX(-25vw);will-change:transform;';const gs=[];
  for(let k=5;k>=0;k--){const g=teImg('projectile.png','☄️',base+`opacity:${k?(0.5/k).toFixed(2):1};filter:blur(${k?3:1.2}px)`);L.appendChild(g);gs.push([g,k])}
  tt(()=>gs.forEach(([g,k])=>{g.style.transition='transform 1000ms cubic-bezier(.45,0,.9,.6) '+k*45+'ms';g.style.transform='translateX(115vw)'}),40);
