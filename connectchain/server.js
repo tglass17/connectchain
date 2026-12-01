@@ -135,13 +135,13 @@ function makeFriends(a,b){for(const[u,o]of[[a,b],[b,a]]){u.friends=u.friends||[]
 const evLeft=u=>u.lev?Math.max(0,u.lev.limit-(u.evUsed&&u.evUsed.d===ymd()?u.evUsed.n:0)):0;
 const liveStatus=c=>({t:'liveev',on:!!c.u.lev,limit:c.u.lev?c.u.lev.limit:0,left:evLeft(c.u)});
 let evt=null,evtCool=0;const evPend=new Map();const EV_START=4000,EV_DUR=15000,EV_COST=10000,BH_START=6800,BH_SPAN=3500,ST_START=1500,ST_SPAN=20500,TK_START=10600,TK_SPAN=27000;
-function startEvent(by,kind){const bh=kind==='blackhole',st=kind==='stampede',tk=kind==='turkey',startIn=bh?BH_START:st?ST_START:tk?TK_START:EV_START,span=bh?BH_SPAN:st?ST_SPAN:tk?TK_SPAN:EV_DUR,coins=[];let t=0,id=0;
+function startEvent(by,kind,how){const bh=kind==='blackhole',st=kind==='stampede',tk=kind==='turkey',startIn=bh?BH_START:st?ST_START:tk?TK_START:EV_START,span=bh?BH_SPAN:st?ST_SPAN:tk?TK_SPAN:EV_DUR,coins=[];let t=0,id=0;
  while(t<span){const big=Math.random()<(st?0.4:tk?0.22:0.08);coins.push({id:id++,t:Math.round(t),big,x:5+Math.random()*88,y:st?18+Math.random()*72:14+Math.random()*78,life:st?3000:tk?3200:bh?(big?6500:7500):(big?2800:3500)});t+=st?190+Math.random()*100:tk?230+Math.random()*120:(bh?50:170)+Math.random()*(bh?40:90)}
  if(tk){for(let i=0;i<8;i++)coins.push({id:id++,t:Math.round(Math.max(400,(i+.5)*span/8+(Math.random()-.5)*1800)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:3000});for(let i=0;i<5;i++)coins.push({id:id++,t:Math.round(1500+(i+Math.random())*(span-3000)/5),big:true,mega:true,x:10+Math.random()*75,y:18+Math.random()*60,life:3400})}
  if(st)for(let i=0;i<6;i++)coins.push({id:id++,t:Math.round(Math.max(600,(i+.5)*span/6+(Math.random()-.5)*1400)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:2800});
  let nb=coins.filter(c=>c.big).length;while(nb<(st?24:tk?0:4)){const c=coins[Math.random()*coins.length|0];if(!c.big){c.big=true;c.life=bh?6500:st?3000:2800;nb++}}
  const e=evt={id:Date.now(),coinsAt:Date.now()+startIn,coins:new Map(coins.map(c=>[c.id,c])),claims:{}};const total=startIn+span+(bh?7500:st?3000:tk?3400:3500)+1000;evtCool=Date.now()+total+60000;
- const msg={t:'tevent',kind:bh?'blackhole':st?'stampede':tk?'turkey':'token',by:dn(by),id:e.id,startIn,coins};for(const x of online.values())send(x,msg);
+ const msg={t:'tevent',kind:bh?'blackhole':st?'stampede':tk?'turkey':'token',by:dn(by),how:how==='bought'?'bought':'spawned',id:e.id,startIn,coins};for(const x of online.values())send(x,msg);
  setTimeout(()=>{if(evt===e)evt=null},total)}
 const RCATS=['player','name','chat','bug','other'];
 const reportList=c=>db.reports.slice(-100).filter(r=>c.u.owner||!r.tmod).map(r=>({id:r.id,by:r.by,byDn:r.byDn,target:r.target,tdn:r.tdn,cat:r.cat,text:r.text,ctx:r.ctx,at:r.at,status:r.status}));
@@ -524,7 +524,7 @@ const handlers={
  buyevent(c){if(!c.u)return;if(c.u.owner)return flash(c,'You can spawn it free from the 🛠️ Tools button','ok');
   if(evt||Date.now()<evtCool)return flash(c,'A token explosion just ran or is running. Try again in a bit.','warn');
   if(c.u.bal<EV_COST||c.u.xp<EV_COST)return flash(c,'You need 10,000 XP to buy a Token Explosion','bad');
-  c.u.xp-=EV_COST;c.u.bal-=EV_COST;gain(c.u,-EV_COST);{const k=COLORS.find(x=>x[0]==c.u.color);if(k&&c.u.xp<k[1])c.u.color='white'}if(c.acct)save();send(c,{t:'me',me:me(c)});startEvent(c.u)},
+  c.u.xp-=EV_COST;c.u.bal-=EV_COST;gain(c.u,-EV_COST);{const k=COLORS.find(x=>x[0]==c.u.color);if(k&&c.u.xp<k[1])c.u.color='white'}if(c.acct)save();send(c,{t:'me',me:me(c)});startEvent(c.u,undefined,'bought')},
  coin(c,m){const e=evt;if(!e||m.ev!==e.id)return;const cn=e.coins.get(m.id|0);if(!cn)return;const now=Date.now()-e.coinsAt;if(now<cn.t-1500||now>cn.t+cn.life+2500)return;
   const k=lc(c.u.name)+(c.acct?'':'#g'),set=e.claims[k]=e.claims[k]||new Set();if(set.has(cn.id)||Date.now()-(c.lastCoin||0)<60)return;c.lastCoin=Date.now();set.add(cn.id);
   const xp=cn.mega?500:cn.inv?300:cn.big?100:10;addXp(c,xp);qProg(c,'event');send(c,{t:'coinok',id:cn.id,xp,big:cn.big||!!cn.inv,mega:!!cn.mega})},
@@ -654,7 +654,7 @@ const srv=http.createServer((q,r)=>{if(!hostOk(q)){r.writeHead(403,{'Content-Typ
 new WebSocketServer({server:srv,verifyClient:(i,cb)=>hostOk(i.req,true)?cb(true):cb(false,403,'Forbidden')}).on('connection',(ws,req)=>{const ip=req.headers['x-forwarded-for']?.split(',')[0]||req.socket.remoteAddress;
  const c={ws,ip,u:null};if(bans[ip]>Date.now()){send(c,{t:'banned'});return ws.close()}
  isProxy(ip).then(v=>{if(v&&!ownerIp(ip)&&!ownerIp(String(ip).replace(/^::ffff:/,''))){c.px=true;send(c,{t:'banned',proxy:true});setTimeout(()=>ws.close(),300)}});
- ws.on('message',d=>{{const n=Date.now();if(n-(c.fw||0)>1000){c.fw=n;c.fc=0}if(++c.fc>40){if(c.fc>200){send(c,{t:'banned'});return ws.close()}return}}if(d.length>20000)return;let m;try{m=JSON.parse(d)}catch{return}if(c.px)return;if((m.t==='guest'||m.t==='signup'||m.t==='login'||m.t==='resume')&&!pbOk(c.ip,m.pt)&&!ownerIp(cleanIp(c.ip))){send(c,{t:'badpage'});return}if(m.t!=='guest'&&m.t!=='signup'&&m.t!=='login'&&m.t!=='resume'&&!c.u)return;if(typeof m.dev==='string'&&DEVRE.test(m.dev))c.dev=m.dev;if((m.t==='guest'||m.t==='signup'||m.t==='login'||m.t==='resume')&&devGate(c,m.name||db.tokens[m.tk]))return;handlers[m.t]?.(c,m)});
+ ws.on('message',d=>{{const n=Date.now();if(n-(c.fw||0)>1000){c.fw=n;c.fc=0}if(++c.fc>40){if(c.fc>200){send(c,{t:'banned'});return ws.close()}return}}if(d.length>500000)return;let m;try{m=JSON.parse(d)}catch{return}if(c.px)return;if((m.t==='guest'||m.t==='signup'||m.t==='login'||m.t==='resume')&&!pbOk(c.ip,m.pt)&&!ownerIp(cleanIp(c.ip))){send(c,{t:'badpage'});return}if(m.t!=='guest'&&m.t!=='signup'&&m.t!=='login'&&m.t!=='resume'&&!c.u)return;if(typeof m.dev==='string'&&DEVRE.test(m.dev))c.dev=m.dev;if((m.t==='guest'||m.t==='signup'||m.t==='login'||m.t==='resume')&&devGate(c,m.name||db.tokens[m.tk]))return;handlers[m.t]?.(c,m)});
  ws.on('close',()=>{if(c.u)logout(c)})});
 (async()=>{if(RURL){try{const r=await rcmd(['GET','connectchain']);if(r.result)db=JSON.parse(r.result);console.log('Loaded saved data from Upstash')}catch(e){console.log('Upstash load failed, exiting so saved data is not overwritten:',e.message);process.exit(1)}}
  db.users=db.users||{};if(!db.pbs){db.pbs=crypto.randomBytes(24).toString('hex');save()}db.tokens=db.tokens||{};db.tags=db.tags||{};db.bans=db.bans||{};db.devbans=db.devbans||{};db.clans=db.clans||{};db.calendar=db.calendar||[];db.quests=db.quests||[];db.questSeq=db.questSeq||0;db.modreqs=db.modreqs||[];db.ideas=db.ideas||[];db.rooms=db.rooms||{};db.reports=db.reports||[];db.codes=db.codes||{};db.limcolors=db.limcolors||{};db.raffles=db.raffles||[];db.ownerTag=db.ownerTag||{c1:'#ff0080',c2:'#00d4ff'};
