@@ -392,7 +392,7 @@ const handlers={
  raffleenter(c,m){if(!c.acct)return flash(c,'Sign up for an account to enter raffles','bad');if(c.u.owner)return flash(c,'The owner cannot enter raffles','warn');
   const r=db.raffles.find(x=>x.id===m.id);if(!r||r.done||Date.now()>=r.endsAt)return flash(c,'This raffle has ended','warn');
   if(r.entries.includes(c.u.name))return flash(c,'You already entered!','warn');
-  if(banInfo(c.u.name))return;if(!c.dev)return flash(c,'Refresh the page, then try entering again','warn');
+  if(banInfo(c.u.name))return;if(!c.dev&&(c.u.devs||[]).length)c.dev=c.u.devs[c.u.devs.length-1];
   if(c.u.born&&Date.now()-c.u.born<RAFFLE_AGE)return flash(c,'New accounts must be at least 10 minutes old to enter raffles','warn');
   {const lk=new Set(linkedOf(c.u).users.map(x=>x.name));if(r.entries.some(n=>n!==c.u.name&&lk.has(n)))return flash(c,'Another account on your device already entered this raffle','warn');
    r.eips=r.eips||{};if(c.ip&&(r.eips[c.ip]||0)>=2)return flash(c,'Too many entries from your network','warn');if(c.ip)r.eips[c.ip]=(r.eips[c.ip]||0)+1}
