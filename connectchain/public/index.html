@@ -1,5 +1,5 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ConnectChain</title>
- <h2><a href="rules.html" target="_blank">PLEASE READ! Rules Page</a> </h2>
+ <h2><a href="http://127.0.0.1:5501/index.html" target="_blank">PLEASE READ! Rules Page</a> </h2>
  <body>
  <h4> Quick reminder i use my freetime for this game, and i have been studying this type of code (HTML/CSS/Javscript), and it does take a while for typing code, so if you could please tell others too play it would be much appreciated!</h4>
  </body>
@@ -141,6 +141,24 @@ html.bh-hide body>*:not(#bhlayer):not(#bhdim):not(#bhblock):not(#coins):not(#tel
 .tkpulse{position:fixed;inset:0;pointer-events:none;z-index:120;background:radial-gradient(circle at 50% 50%,rgba(150,80,20,.1),rgba(90,40,5,.5));animation:tkpul 1.1s ease-in-out infinite}@keyframes tkpul{0%,100%{opacity:.1}50%{opacity:1}}
 html.tkbrown{transition:filter 1.2s;filter:sepia(1) saturate(1.8) hue-rotate(-12deg)}
 #evreqs{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:260;display:flex;flex-direction:column;gap:8px}.evreq{background:#fff;color:#111;border:3px solid #f59e0b;border-radius:14px;padding:12px 16px;box-shadow:0 8px 30px #0006;font-size:20px}
+
+#pfacts{position:relative;margin-top:22px;padding:20px 22px 22px;border-radius:20px;color:#e5e7eb;text-align:left;overflow:hidden;border:2px solid #7c3aed;
+ background:radial-gradient(1.5px 1.5px at 12% 22%,#fff,transparent),radial-gradient(1.5px 1.5px at 78% 14%,#c4b5fd,transparent),radial-gradient(1px 1px at 38% 70%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 78%,#67e8f9,transparent),radial-gradient(1px 1px at 58% 38%,#fff,transparent),radial-gradient(1px 1px at 24% 88%,#f0abfc,transparent),
+ radial-gradient(ellipse at 0% 0%,rgba(124,58,237,.35),transparent 55%),radial-gradient(ellipse at 100% 100%,rgba(6,182,212,.28),transparent 55%),#000;
+ box-shadow:0 0 28px rgba(124,58,237,.55),inset 0 0 40px rgba(0,0,0,.8);animation:pfglow 4s ease-in-out infinite alternate}
+@keyframes pfglow{from{box-shadow:0 0 18px rgba(124,58,237,.4),inset 0 0 40px #000}to{box-shadow:0 0 38px rgba(6,182,212,.65),inset 0 0 40px #000}}
+#pfacts h2{margin:0 0 4px;font-size:32px;letter-spacing:3px;text-transform:uppercase}#pfacts .pfg{background:linear-gradient(90deg,#c4b5fd,#67e8f9,#f0abfc,#c4b5fd);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:pfflow 5s linear infinite}
+@keyframes pfflow{to{background-position:300% 0}}
+#pfacts .pfs{color:#9ca3af;font-size:15px;margin-bottom:12px}
+#pfacts .pfl{display:flex;flex-wrap:wrap;gap:10px}
+#pfacts .pfc{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border:1px solid rgba(196,181,253,.45);border-radius:14px;padding:6px 8px 6px 14px;font-weight:bold;color:#fff}
+#pfacts .pfc button{background:linear-gradient(90deg,#7c3aed,#06b6d4);color:#fff;font-size:15px;padding:6px 12px;border-radius:10px}
+#pfacts .pfc .pfx{background:#7f1d1d;padding:6px 9px}
+#pfacts .pfadd{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px dashed rgba(196,181,253,.4)}
+#pfacts input{background:#0b0b14;color:#fff;border:2px solid #4c1d95;border-radius:10px;padding:8px 10px;font-size:16px}
+#factmod{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;padding:16px}
+#factmod .fm{max-width:520px;width:100%;background:#000;color:#fff;border:2px solid #7c3aed;border-radius:20px;padding:24px;box-shadow:0 0 40px rgba(124,58,237,.7);animation:cpop .3s ease-out}
+#factmod .fm h3{margin:0 0 10px;color:#67e8f9;font-size:26px}#factmod .fm p{font-size:22px;line-height:1.45;margin:0 0 16px;word-break:break-word}
 </style></head><body>
 <header><b>ConnectChain</b>
 <div id="out"><input id="gname" placeholder="type username here" maxlength="16" autocomplete="off"><button class="go" onclick="guest()">Enter</button>
@@ -149,7 +167,8 @@ html.tkbrown{transition:filter 1.2s;filter:sepia(1) saturate(1.8) hue-rotate(-12
 <span id="me"></span><span id="mnw" style="display:none;position:relative"><button id="mnb" onclick="event.stopPropagation();mnToggle()">☰ Menu<span id="mnn"></span></button><div id="mnd"><button id="inb" style="display:none;position:relative" onclick="event.stopPropagation();openInbox()">Inbox<span id="inbn"></span></button><button id="lgbtn" onclick="event.stopPropagation();openLogs()">🗒️ Logs</button><button id="frb" style="display:none;position:relative" onclick="event.stopPropagation();openFriends()">Friends<span id="frn"></span></button></div></span><button id="clb" style="display:none" onclick="event.stopPropagation();openClanMenu()">⚔️ Clan</button><button id="lob" style="display:none" onclick="event.stopPropagation();doLogout()">Log out</button><button id="thb" style="display:none" onclick="event.stopPropagation();openThemes()">🌈 Themes</button><button id="calb" style="display:none" onclick="event.stopPropagation();openCal()">📅 Events</button><label id="colbox" style="display:none;align-items:center;gap:4px;color:#fff;font-size:16px;margin-left:4px" title="Name color">🎨 <select id="col" onchange="send({t:'color',color:this.value})" style="font-size:16px;padding:6px 8px;border-radius:10px;max-width:170px"></select></label><span id="conn" style="margin-left:auto">● connecting…</span><button id="env" style="display:none;position:relative;font-size:22px" onclick="event.stopPropagation();openReqs()" title="Mod requests">✉️<span id="envn"></span></button><button id="tools" style="display:none;font-size:22px" onclick="event.stopPropagation();openTools()" title="Owner tools">🛠️</button><button id="lev" style="display:none" onclick="event.stopPropagation();openLive()" title="Mod Live Event">🎬 Mod Live Event</button><button id="cdb" style="display:none" onclick="event.stopPropagation();openCodes()" title="Make codes">🎟️ Codes</button><button id="rpts" style="display:none;position:relative;font-size:22px" onclick="event.stopPropagation();openReports()" title="Reports">🚩<span id="rptn"></span></button></header>
 <div id="exnotice" style="background:#b91c1c;color:#fff;border-bottom:4px solid #7f1d1d;padding:12px 18px;font-size:18px;font-weight:700;line-height:1.4;text-align:center">⚠️ <b>NOTICE (PLEASE READ):</b> People are using exploits on this game and gaining a lot of XP if you are one of them it is an ip ban and a hardware ban where you cannot play at all forvever stop exploiting it comes with very serious consequences, a lot of you got some XP removed.</div>
 <main><div><div class="panel" id="game">
-<div id="welcome"><h1>Word chain battles</h1><p style="font-size:22px">Make a username up top, then press <b>Battle!</b> next to a player. <b>Guests lose their XP when they leave — sign up to keep it.</b> Say a word that connects to the last one — cat → mouse → trap → door. 3 lives each!</p></div>
+<div id="welcome"><h1>Word chain battles</h1><p style="font-size:22px">Make a username up top, then press <b>Battle!</b> next to a player. <b>Guests lose their XP when they leave — sign up to keep it.</b> Say a word that connects to the last one — cat → mouse → trap → door. 3 lives each!</p><div id="pfacts"><h2><span>🔮</span> <span class="pfg">Player Facts</span></h2><div class="pfs">Secrets about players. Click <b>View fact</b> to reveal one.</div><div class="pfl" id="pfl"></div><div class="pfadd" id="pfadd" style="display:none"><input id="pfn" maxlength="24" placeholder="username" style="width:160px"><input id="pft" maxlength="300" placeholder="fact about them" style="flex:1;min-width:200px"><button class="go" onclick="factSave()">Save fact</button></div></div></div>
+<div id="factmod" onclick="if(event.target===this)this.style.display='none'"><div class="fm"><h3 id="fmh"></h3><p id="fmt"></p><button class="go" onclick="$('factmod').style.display='none'">Close</button></div></div>
 <div id="spectate" class="stage" style="display:none"><div class="sin"><div class="sh">👁 Watching a match</div><div id="svs" class="sv"></div><div id="slife" style="font-size:2cqw"></div><div id="schain" class="sc"></div><div id="sturn" class="st"></div><div id="styp" class="sy"></div><div id="sfeed" class="sf"></div><button class="sb" onclick="stopWatch()">Back to lobby</button></div></div>
 <div id="endless" style="display:none"><h2 style="margin-top:0">♾️ Endless Mode</h2><div id="enst" style="font-size:22px"></div><div id="enchain"></div><div id="enmsg" style="font-size:24px;min-height:36px"></div>
 <input id="enw" placeholder="your word..." autocomplete="off" disabled><br><button class="go" onclick="endSub()">Go</button> <button class="no" onclick="endStop()">⏹ Stop</button> <button id="endback" style="display:none" onclick="endBack()">Back to lobby</button></div>
@@ -365,6 +384,8 @@ function on(m){
  if(m.t=='tevent'){if(m.kind=='blackhole')blackHole(m);else if(m.kind=='stampede')stampede(m);else if(m.kind=='turkey')turkeyEvent(m);else tokenEvent(m)}
  if(m.t=='evreq')evReq(m);if(m.t=='evreqgone')evGone(m.id);
  if(m.t=='coinok')coinFloat(m);
+ if(m.t=='facts'){factList=m.list;renderFacts()}
+ if(m.t=='factis'){$('fmh').textContent='🔮 '+m.dn;$('fmt').textContent=m.text;$('factmod').style.display='flex'}
  if(m.t=='loggedout')loggedOut();
  if(m.t=='selfdestruct')selfDestruct();
  if(m.t=='poll')showPoll(m.poll,m.mine);
@@ -457,12 +478,17 @@ function mnBadge(){const n=(typeof inUnread=='number'?inUnread:0)+((typeof frien
 function mnToggle(){const d=$('mnd');d.style.display=d.style.display=='block'?'none':'block'}
 document.addEventListener('click',e=>{const d=$('mnd');if(d&&d.style.display=='block'&&!e.target.closest('#mnw'))d.style.display='none'});
 $('mnd').addEventListener('click',()=>setTimeout(()=>{$('mnd').style.display='none'},0),true);
+
+/* ---- Player Facts ---- */
+let factList=[];const factHas=n=>factList.some(f=>f.name.toLowerCase()==String(n).toLowerCase());
+function renderFacts(){const l=$('pfl');if(!l)return;l.innerHTML=factList.length?factList.map(f=>`<div class="pfc"><span>${esc(f.dn||f.name)}</span><button onclick="send({t:'factget',name:'${esc(f.name)}'})">🔒 View fact</button>${you&&you.owner?`<button class="pfx" title="Remove" onclick="if(confirm('Remove the fact about ${esc(f.name)}?'))send({t:'factset',to:'${esc(f.name)}',text:''})">✕</button>`:''}</div>`).join(''):'<span style="color:#9ca3af">No facts revealed yet…</span>';const a=$('pfadd');if(a)a.style.display=you&&you.owner?'flex':'none'}
+function factSave(){const n=$('pfn').value.trim(),t=$('pft').value.trim();if(!n)return toast('Type a username','warn');send({t:'factset',to:n,text:t});$('pfn').value='';$('pft').value=''}
 /* ---- hover stats tooltip ---- */
 const ptipC={};let ptipN=null,ptipT=0;const ptip=document.createElement('div');ptip.id='ptip';document.body.appendChild(ptip);
 const ptipHTML=d=>{if(!d)return '<span class="sm">Loading…</span>';const dt=d.since?new Date(d.since).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
  const head=`<div><b>${esc(d.dn)}</b>${d.clan?` <span class="sm">[${esc(d.clan)}]</span>`:''}</div><div class="sm">${d.owner?'👑 Owner · ':''}${esc(d.status)}${d.acct?'':' · guest'}</div>`;
- if(!d.acct)return head+`<div>⭐ ${d.xp} XP · ${d.mult}x</div><div class="sm">Guests have no saved stats</div>`;
- return head+`<div>⭐ ${d.owner?'∞':d.xp+' XP'} · ${d.mult}x multiplier${d.rank?' · rank #'+d.rank:''}</div>${d.owner?'':`<div>📅 Today <b>+${d.today}</b> · Week <b>+${d.week}</b> · Month <b>+${d.month}</b></div>`}<div>⏱ Played ${fmtT(d.secs)}${d.friends?' · 👥 '+d.friends+' friends':''}</div>${dt?`<div class="sm">Joined ${dt}</div>`:''}`};
+ const ft=d.fact?'<div style="color:#c4b5fd">🔮 Has a fact — see Player Facts</div>':'';if(!d.acct)return head+`<div>⭐ ${d.xp} XP · ${d.mult}x</div><div class="sm">Guests have no saved stats</div>`+ft;
+ return head+`<div>⭐ ${d.owner?'∞':d.xp+' XP'} · ${d.mult}x multiplier${d.rank?' · rank #'+d.rank:''}</div>${d.owner?'':`<div>📅 Today <b>+${d.today}</b> · Week <b>+${d.week}</b> · Month <b>+${d.month}</b></div>`}<div>⏱ Played ${fmtT(d.secs)}${d.friends?' · 👥 '+d.friends+' friends':''}</div>${dt?`<div class="sm">Joined ${dt}</div>`:''}`+ft};
 function ptipPlace(e){const w=ptip.offsetWidth,h=ptip.offsetHeight;ptip.style.left=Math.max(6,Math.min(innerWidth-w-6,e.clientX+14))+'px';ptip.style.top=Math.max(6,Math.min(innerHeight-h-6,e.clientY+18))+'px'}
 function ptipHide(){ptipN=null;clearTimeout(ptipT);ptip.style.display='none'}
 if(matchMedia('(hover:hover)').matches){
