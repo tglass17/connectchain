@@ -21,7 +21,7 @@ let wBag=[],wLast='';
 function nextWord(){if(!wBag.length){wBag=[...new Set(WORDS)];for(let i=wBag.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[wBag[i],wBag[j]]=[wBag[j],wBag[i]]}if(wBag.length>1&&wBag[wBag.length-1]===wLast){const j=Math.random()*(wBag.length-1)|0;[wBag[wBag.length-1],wBag[j]]=[wBag[j],wBag[wBag.length-1]]}}wLast=wBag.pop();return wLast}
 const online=new Map(),bans={};let clients=new Set();
 const send=(c,o)=>c.ws.readyState===1&&c.ws.send(JSON.stringify(o));
-const pub=u=>{const t=u.owner?null:db.tags[u.name.toLowerCase()];return{name:u.name,dn:u.display||u.name,xp:u.xp,color:u.color,tag:t?t.text:u.tag,clan:u.clan&&db.clans&&db.clans[u.clan]?db.clans[u.clan].name:'',tc1:t&&t.c1,tc2:t&&t.c2,owner:!!u.owner,mod:!!u.mod,alpha:!!u.alpha,rv:!!u.reqview,re:!!u.reqedit,lev:u.lev?u.lev.limit:0,codes:!!u.codes,cl:u.codes?(u.codeLimit||0):0,qm:!!u.qmod}};
+const pub=u=>{const t=u.owner?null:db.tags[u.name.toLowerCase()];return{name:u.name,dn:u.display||u.name,xp:u.xp,color:u.color,tag:t?t.text:u.tag,clan:u.clan&&db.clans&&db.clans[u.clan]?db.clans[u.clan].name:'',tc1:t&&t.c1,tc2:t&&t.c2,owner:!!u.owner,mod:!!u.mod,alpha:!!u.alpha,rv:!!u.reqview,re:!!u.reqedit,lev:u.lev?u.lev.limit:0,fm:!!u.fm,codes:!!u.codes,cl:u.codes?(u.codeLimit||0):0,qm:!!u.qmod}};
 const dn=u=>u.display||u.name;
 const specState=bt=>({t:'spec',p:bt.p.map(c=>pub(c.u)),chain:bt.chain,lives:bt.lives,turn:bt.turn,live:bt.live});
 const me=c=>({...pub(c.u),bal:c.u.bal,mult:c.u.mult,account:!!c.acct,lim:c.u.lim||[],themes:c.u.owner?['rainbow']:(c.u.themes||[]),creq:(db.clans[c.u.creq]||{}).name||''});
@@ -29,7 +29,7 @@ function lobby(){const l=[...online.values()].map(c=>({...pub(c.u),busy:!!c.bt,a
 const addXp=(c,n)=>{if(!c.u.owner){c.u.xp+=n;c.u.bal+=n;gain(c.u,n)}if(c.acct)save();send(c,{t:'me',me:me(c)})};
 const flash=(c,text,kind)=>send(c,{t:'flash',text,kind});
 const fixColor=u=>{if(u&&!u.owner&&typeof u.color==='string'&&hasLim(u.color)&&!(u.lim||[]).includes(u.color))u.color='white'};
-const factsMsg=()=>({t:'facts',list:Object.values(db.facts).sort((a,b)=>b.at-a.at).map(f=>({name:f.name,dn:db.users[acctName(f.name)]?dn(db.users[acctName(f.name)]):f.name}))});
+const factsMsg=()=>({t:'facts',list:Object.values(db.facts).sort((a,b)=>b.at-a.at).map(f=>({name:f.name,by:f.by||'',dn:db.users[acctName(f.name)]?dn(db.users[acctName(f.name)]):f.name}))});
 function login(c,u,acct){if(c.u)logout(c);c.u=u;fixColor(u);if(acct)track(c,u);c.acct=acct;c.lastAct=Date.now();c.inact=false;c.hiddenSince=0;online.set(u.name.toLowerCase(),c);send(c,limMsg());send(c,{t:'me',me:me(c),colors:COLORS,shop:SHOP});send(c,factsMsg());lobby();if(poll&&!poll.done)sendPoll(c);onLogin(c)}
 function logout(c){if(c.u&&c.acct)c.u.seen=Date.now();if(c.end)finishEnd(c,false);if(c.party)ptLeave(c);c.plob=false;if(c.watch){c.watch.spec.delete(c);c.watch=null}if(c.pend){clearTimeout(c.pend.tm);c.pend=null}if(c.u)online.delete(c.u.name.toLowerCase());end(c,false);c.u=null;lobby()}
 const cache=new Map();
@@ -482,10 +482,13 @@ const handlers={
   for(const o of online.values())if(o.dev&&lk.devs.includes(o.dev)&&!(o.u&&o.u.owner)){send(o,banMsg({until,reason}));setTimeout(()=>o.ws.close(),300)}
   save();console.log('BANLINKED',names.join(','),'devices',lk.devs.length,'terminate',term);flash(c,(term?'Terminated ':'Banned ')+names.length+' account(s) and blocked '+lk.devs.length+' device(s)','ok');send(c,{t:'acctdone',name:u.name})},
  limrevoke(c,m){if(!c.u?.owner||!c.acct)return;const k=acctName(m.to),u=k&&db.users[k];if(!u||u.owner)return flash(c,'Account not found','bad');const id=String(m.id||'');u.lim=(u.lim||[]).filter(x=>x!==id);if(u.color===id)u.color='white';save();const o=find(u.name);if(o&&o.u===u){send(o,{t:'me',me:me(o)});lobby()}flash(c,'Removed '+(hasLim(id)?db.limcolors[id].name:id)+' from '+u.name,'ok')},
- factset(c,m){if(!c.u?.owner||!c.acct)return;const k=acctName(String(m.to||'').slice(0,24)),u=k&&db.users[k];if(!u||u.owner)return flash(c,'No player account with that name','bad');
-  const t=String(m.text||'').replace(/\s+/g,' ').trim().slice(0,300);if(!t){delete db.facts[k.toLowerCase()];save();for(const x of online.values())send(x,factsMsg());return flash(c,'Fact removed for '+u.name,'ok')}
-  db.facts[k.toLowerCase()]={name:u.name,text:t,at:Date.now()};save();for(const x of online.values())send(x,factsMsg());flash(c,'Fact saved for '+u.name,'ok')},
- factget(c,m){if(!c.u||Date.now()-(c.fgAt||0)<250)return;c.fgAt=Date.now();const k=acctName(String(m.name||'').slice(0,24)),f=k&&db.facts[k.toLowerCase()];if(!f)return flash(c,'No fact found','warn');send(c,{t:'factis',name:f.name,dn:db.users[k]?dn(db.users[k]):f.name,text:f.text})},
+ factset(c,m){if(!c.u||!c.acct||!(c.u.owner||c.u.fm))return;if(!c.u.owner&&Date.now()-(c.fsAt||0)<3000)return flash(c,'Slow down a little','warn');c.fsAt=Date.now();
+  const k=acctName(String(m.to||'').slice(0,24)),u=k&&db.users[k];if(!u||u.owner)return flash(c,'No player account with that name','bad');const lk=k.toLowerCase(),old=db.facts[lk];
+  if(!c.u.owner&&old&&old.by!==c.u.name)return flash(c,'Only the owner or the person who wrote that fact can change it','bad');
+  const t=String(m.text||'').replace(/\s+/g,' ').trim().slice(0,300);if(!t){if(!old)return;delete db.facts[lk];save();for(const x of online.values())send(x,factsMsg());return flash(c,'Fact removed for '+u.name,'ok')}
+  db.facts[lk]={name:u.name,text:t,at:old?old.at:Date.now(),by:old&&old.by?old.by:c.u.name,edited:old?Date.now():0};save();for(const x of online.values())send(x,factsMsg());flash(c,(old?'Fact updated for ':'Fact saved for ')+u.name,'ok')},
+ setfm(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t||t.u.owner||db.users[t.u.name]!==t.u)return;if(m.on)t.u.fm=true;else delete t.u.fm;save();if(t.c)send(t.c,{t:'me',me:me(t.c)});lobby();flash(c,(m.on?'Fact Maker granted to ':'Fact Maker revoked from ')+t.u.name,'ok')},
+ factget(c,m){if(!c.u||Date.now()-(c.fgAt||0)<250)return;c.fgAt=Date.now();const k=acctName(String(m.name||'').slice(0,24)),f=k&&db.facts[k.toLowerCase()];if(!f)return flash(c,'No fact found','warn');send(c,{t:'factis',name:f.name,dn:db.users[k]?dn(db.users[k]):f.name,text:f.text,edit:!!m.edit&&c.acct&&(c.u.owner||(c.u.fm&&f.by===c.u.name))})},
  unbanlinked(c,m){if(!c.u?.owner||!c.acct)return;const k=acctName(m.to),u=k&&db.users[k];if(!u)return flash(c,'Account not found (terminated accounts are deleted)','bad');
   const lk=linkedOf(u);for(const d of new Set([...lk.devs,...(u.devs||[])]))delete db.devbans[d];for(const x of lk.users)delete db.bans[lc(x.name)];save();flash(c,'Unbanned '+lk.users.length+' account(s) and cleared their devices','ok');send(c,{t:'acctdone',name:u.name})},
  acctterminate(c,m){if(!c.u?.owner||!c.acct)return;const k=acctName(m.to),u=k&&db.users[k];if(!u||u.owner)return flash(c,'Account not found','bad');
