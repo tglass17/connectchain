@@ -265,9 +265,9 @@ const LIMSEED=[
  {id:'l_bluehaze',name:'Blue Haze',kind:'gradient',anim:'none',speed:1,stops:['#2563eb','#06b6d4','#10b981']},
  {id:'l_firerampage',name:'Fire Rampage',kind:'gradient',anim:'flow',speed:1,stops:['#dc2626','#f97316','#facc15']},
  {id:'l_silverhaze',name:'Silver Haze',kind:'gradient',anim:'shine',speed:1,stops:['#4b5563','#9ca3af']}];
-const LIMANIM=['none','flow','shine','pulse','flicker','hue'];
+const LIMANIM=['none','flow','shine','pulse','flicker','hue','cane'];
 function limNorm(d){if(d.kind==='animated'){d.kind='gradient';d.anim='flow'}else if(d.kind==='shine'){d.kind='gradient';d.anim='shine'}if(!LIMANIM.includes(d.anim))d.anim='none';d.speed=Math.min(4,Math.max(.4,+d.speed||1))}
-function limSeed(){db.limcolors=db.limcolors||{};if(!db.limSeeded){for(const d of LIMSEED)if(!db.limcolors[d.id])db.limcolors[d.id]=d;db.limSeeded=true}if(db.limcolors[THX_ID]&&!db.limcolors[THX_ID].glow)db.limcolors[THX_ID].glow='#f97316';
+function limSeed(){db.limcolors=db.limcolors||{};if(!db.xmasSeeded){if(!db.limcolors.l_christmascane)db.limcolors.l_christmascane={id:'l_christmascane',name:'Christmas Cane',kind:'gradient',anim:'cane',speed:1,fx:'snow',glow:'#ff2d2d',stops:['#ff3434','#ffe6e6']};db.xmasSeeded=true;save()}if(!db.limSeeded){for(const d of LIMSEED)if(!db.limcolors[d.id])db.limcolors[d.id]=d;db.limSeeded=true}if(db.limcolors[THX_ID]&&!db.limcolors[THX_ID].glow)db.limcolors[THX_ID].glow='#f97316';
  if(!db.thxSeeded){if(!db.limcolors[THX_ID])db.limcolors[THX_ID]={id:THX_ID,name:'Harvest Feast',kind:'gradient',anim:'flow',speed:1,fx:'leaves',glow:'#f97316',stops:['#5c3317','#c0392b','#fff5e1','#e67e22','#7b3f00']};db.thx={end:Date.now()+THX_DAYS*864e5};db.thxSeeded=true;save()}
  Object.values(db.limcolors).forEach(limNorm)}
 const hasLim=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(db.limcolors,id);
