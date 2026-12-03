@@ -1,5 +1,5 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ConnectChain</title>
- <h2><a href="rules.html" target="_blank">PLEASE READ! Rules Page</a> </h2>
+ <h2><a href="http://127.0.0.1:5501/index.html" target="_blank">PLEASE READ! Rules Page</a> </h2>
  <body>
  <h4> Quick reminder i use my freetime for this game, and i have been studying this type of code (HTML/CSS/Javscript), and it does take a while for typing code, so if you could please tell others too play it would be much appreciated!</h4>
  </body>
@@ -239,7 +239,7 @@ const LIMDUR={flow:3,shine:2.6,pulse:2,flicker:1.3,hue:6,cane:1.6};
 function limNorm(d){let k=d.kind,a=d.anim||'none';if(k=='animated'){k='gradient';a='flow'}else if(k=='shine'){k='gradient';a='shine'}return{k,a,sp:Math.min(4,Math.max(.4,+d.speed||1)),s:d.stops}}
 const limCss=d=>{if(!d)return'';const{k,a,sp,s}=limNorm(d),clip='-webkit-background-clip:text;background-clip:text;color:transparent;',dur=a in LIMDUR?(LIMDUR[a]/sp).toFixed(2)+'s':'',v=`--g:${d.glow||s[Math.floor(s.length/2)]};`;
  if(a=='flow')return v+clip+`background-image:linear-gradient(90deg,${s.concat(s[0]).join(',')});background-size:300% 100%;animation:limflow ${dur} linear infinite${d.glow?',limglow 1.8s ease-in-out infinite':''};filter:drop-shadow(0 0 3px var(--g))`;
- if(a=='cane'){const r=s[0]||'#ff3434',w=s[1]||'#ffe6e6';return `--g:${d.glow||'#ff2d2d'};`+clip+`background-image:linear-gradient(45deg,${r} 25%,${w} 25%,${w} 50%,${r} 50%,${r} 75%,${w} 75%,${w});background-size:.8em .8em;-webkit-text-stroke:.055em #8e1b1b;paint-order:stroke fill;animation:limcane ${dur} linear infinite,limglow 1.8s ease-in-out infinite;filter:drop-shadow(0 0 3px var(--g))`}
+ if(a=='cane'){const r=s[0]||'#ff3434',w=s[1]||'#ffe6e6';return `--g:${d.glow||'#ff2d2d'};`+clip+`background-image:linear-gradient(45deg,${r} 25%,${w} 25%,${w} 50%,${r} 50%,${r} 75%,${w} 75%,${w});background-size:.8em .8em;animation:limcane ${dur} linear infinite,limglow 1.8s ease-in-out infinite;filter:drop-shadow(0 0 3px var(--g))`}
  if(a=='shine'){const c0=s[0],c1=s[1]||lt(s[0]);return `--g:${c1};`+clip+`background-image:linear-gradient(110deg,${c0} 0%,${c1} 40%,${lt(c1)} 50%,${c1} 60%,${c0} 100%);background-size:250% 100%;animation:limshine ${dur} linear infinite;filter:drop-shadow(0 0 3px var(--g))`}
  const base=k=='solid'?'color:'+s[0]:clip+`background-image:linear-gradient(90deg,${s.join(',')})`;
  if(a=='pulse')return v+base+`;animation:limpulse ${dur} ease-in-out infinite`;
