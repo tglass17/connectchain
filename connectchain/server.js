@@ -265,9 +265,9 @@ const LIMSEED=[
  {id:'l_bluehaze',name:'Blue Haze',kind:'gradient',anim:'none',speed:1,stops:['#2563eb','#06b6d4','#10b981']},
  {id:'l_firerampage',name:'Fire Rampage',kind:'gradient',anim:'flow',speed:1,stops:['#dc2626','#f97316','#facc15']},
  {id:'l_silverhaze',name:'Silver Haze',kind:'gradient',anim:'shine',speed:1,stops:['#4b5563','#9ca3af']}];
-const LIMANIM=['none','flow','shine','pulse','flicker','hue','cane'];
+const LIMANIM=['none','flow','shine','pulse','flicker','hue','cane','wshine'];
 function limNorm(d){if(d.kind==='animated'){d.kind='gradient';d.anim='flow'}else if(d.kind==='shine'){d.kind='gradient';d.anim='shine'}if(!LIMANIM.includes(d.anim))d.anim='none';d.speed=Math.min(4,Math.max(.4,+d.speed||1))}
-function limSeed(){db.limcolors=db.limcolors||{};if(!db.xmasSeeded){if(!db.limcolors.l_christmascane)db.limcolors.l_christmascane={id:'l_christmascane',name:'Christmas Cane',kind:'gradient',anim:'cane',speed:1,fx:'snow',glow:'#ff2d2d',stops:['#ff3434','#ffe6e6']};db.xmasSeeded=true;save()}if(!db.limSeeded){for(const d of LIMSEED)if(!db.limcolors[d.id])db.limcolors[d.id]=d;db.limSeeded=true}if(db.limcolors[THX_ID]&&!db.limcolors[THX_ID].glow)db.limcolors[THX_ID].glow='#f97316';
+function limSeed(){db.limcolors=db.limcolors||{};if(!db.xmasSeeded){if(!db.limcolors.l_christmascane)db.limcolors.l_christmascane={id:'l_christmascane',name:'Christmas Cane',kind:'gradient',anim:'cane',speed:1,fx:'snow',glow:'#ff2d2d',stops:['#ff3434','#ffe6e6']};db.xmasSeeded=true;save()}if(db.hanV!==2){db.limcolors.l_hanukkah={id:'l_hanukkah',name:'Hanukkah',kind:'gradient',anim:'wshine',speed:1,fx:'star',candles:true,glow:'#60a5fa',stops:['#1d4ed8','#3b82f6']};db.hanSeeded=true;db.hanV=2;save()}if(!db.limSeeded){for(const d of LIMSEED)if(!db.limcolors[d.id])db.limcolors[d.id]=d;db.limSeeded=true}if(db.limcolors[THX_ID]&&!db.limcolors[THX_ID].glow)db.limcolors[THX_ID].glow='#f97316';
  if(!db.thxSeeded){if(!db.limcolors[THX_ID])db.limcolors[THX_ID]={id:THX_ID,name:'Harvest Feast',kind:'gradient',anim:'flow',speed:1,fx:'leaves',glow:'#f97316',stops:['#5c3317','#c0392b','#fff5e1','#e67e22','#7b3f00']};db.thx={end:Date.now()+THX_DAYS*864e5};db.thxSeeded=true;save()}
  Object.values(db.limcolors).forEach(limNorm)}
 const hasLim=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(db.limcolors,id);
@@ -306,7 +306,7 @@ const CODE_MAXXP=1000,hasCode=k=>Object.prototype.hasOwnProperty.call(db.codes,k
 const canCode=c=>c.u&&c.acct&&(c.u.owner||c.u.codes);
 const codeLeft=u=>u.codes?Math.max(0,(u.codeLimit||0)-(u.codeUsed&&u.codeUsed.d===ymd()?u.codeUsed.n:0)):0;
 const codeWho=x=>x.used.slice(0,200).map(n=>({name:n,dn:dn(db.users[n]||{name:n}),at:((x.log||[]).find(l=>l.n===n)||{}).at||0}));
-const codesMsg=c=>({t:'codes',owner:!!c.u.owner,limit:c.u.owner?0:(c.u.codeLimit||0),left:c.u.owner?0:codeLeft(c.u),list:Object.values(db.codes).filter(x=>c.u.owner||x.by===c.u.name).sort((a,b)=>b.at-a.at).slice(0,100).map(x=>({code:x.code,xp:x.xp,max:x.max,used:x.used.length,by:x.by,...(c.u.owner?{who:codeWho(x)}:{})}))});
+const codesMsg=c=>({t:'codes',owner:!!c.u.owner,limit:c.u.owner?0:(c.u.codeLimit||0),left:c.u.owner?0:codeLeft(c.u),list:Object.values(db.codes).filter(x=>c.u.owner||x.by===c.u.name).sort((a,b)=>b.at-a.at).slice(0,100).map(x=>({code:x.code,color:x.color&&hasLim(x.color)?db.limcolors[x.color].name:'',xp:x.xp,max:x.max,used:x.used.length,by:x.by,...(c.u.owner?{who:codeWho(x)}:{})}))});
 const pushCodes=()=>{for(const x of online.values())if(canCode(x))send(x,codesMsg(x))};
 const handlers={
  guest(c,m){const n=String(m.name||'');if(blocked(c,n))return;if(!okName(n))return flash(c,'Name: 3-16 letters/numbers/_','bad');
@@ -339,13 +339,14 @@ const handlers={
   if(!/^[A-Za-z0-9_-]{3,20}$/.test(raw)||raw.toLowerCase()==='__proto__')return flash(c,'Code: 3-20 letters, numbers, _ or -','bad');
   const max=Math.floor(+m.max),xp=Math.floor(+m.xp);
   if(!(max>=1&&max<=100000))return flash(c,'People who can redeem: 1 to 100000','bad');
-  if(!(xp>=1&&xp<=1e9))return flash(c,'XP must be at least 1','bad');
+  const colorId=m.color?String(m.color):'';if(colorId&&!own)return flash(c,'Only the owner can make codes that give colors','bad');if(colorId&&!hasLim(colorId))return flash(c,'Pick a limited color','bad');
+  if(!(xp>=(colorId?0:1)&&xp<=1e9))return flash(c,'XP must be at least 1','bad');
   if(!own&&xp>CODE_MAXXP)return flash(c,'You can give at most '+CODE_MAXXP+' XP per code','bad');
   if(!own&&Object.values(db.codes).filter(x=>x.by===c.u.name).length>=100)return flash(c,'You have too many codes. Delete some first.','bad');
   const k=raw.toLowerCase();if(hasCode(k))return flash(c,'That code already exists','bad');
   if(!own&&codeLeft(c.u)<=0)return flash(c,'You used all '+(c.u.codeLimit||0)+' of your codes for today. Try again tomorrow.','warn');
   if(!own){const d=ymd(),n=c.u.codeUsed&&c.u.codeUsed.d===d?c.u.codeUsed.n:0;c.u.codeUsed={d,n:n+1}}
-  db.codes[k]={code:raw,xp,max,used:[],log:[],by:c.u.name,at:Date.now()};save();flash(c,'Code "'+raw+'" created','ok');pushCodes()},
+  db.codes[k]={code:raw,xp,max,used:[],log:[],by:c.u.name,at:Date.now()};if(colorId)db.codes[k].color=colorId;save();flash(c,'Code "'+raw+'" created','ok');pushCodes()},
  codedel(c,m){if(!canCode(c))return;const k=String(m.code||'').toLowerCase();if(!hasCode(k))return;const x=db.codes[k];if(!(c.u.owner||x.by===c.u.name))return;delete db.codes[k];save();pushCodes()},
  setcodes(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t||t.u.owner||db.users[t.u.name]!==t.u)return;if(m.on){t.u.codes=true;t.u.codeLimit=Math.max(1,Math.min(100,Math.floor(+m.limit)||5))}else{delete t.u.codes;delete t.u.codeLimit}save();if(t.c){send(t.c,{t:'me',me:me(t.c)});if(canCode(t.c))send(t.c,codesMsg(t.c))}lobby()},
  redeem(c,m){if(!c.acct)return flash(c,'Sign up for an account to redeem codes','bad');
@@ -355,7 +356,7 @@ const handlers={
   if(!c.u.owner&&x.by&&lc(x.by)==lc(c.u.name))return flash(c,"You can't redeem your own code",'bad');
   if(x.used.length>=x.max)return flash(c,'Code is expired','bad');
   if(x.used.some(n=>lc(n)==lc(c.u.name)))return flash(c,'You already redeemed this code','warn');
-  x.used.push(c.u.name);(x.log=x.log||[]).push({n:c.u.name,at:now});c.rfail=0;addXp(c,x.xp);save();send(c,{t:'redeemed',xp:x.xp});pushCodes()},
+  x.used.push(c.u.name);(x.log=x.log||[]).push({n:c.u.name,at:now});c.rfail=0;if(x.xp>0)addXp(c,x.xp);let cn='';if(x.color&&hasLim(x.color)&&!c.u.owner){c.u.lim=c.u.lim||[];if(!c.u.lim.includes(x.color))c.u.lim.push(x.color);cn=db.limcolors[x.color].name;send(c,{t:'me',me:me(c)})}save();send(c,{t:'redeemed',xp:x.xp,color:cn});pushCodes()},
  limcreate(c,m){if(!c.u?.owner||!c.acct)return;const name=String(m.name||'').trim().replace(/\s+/g,' ');
   if(!/^[A-Za-z0-9 ]{2,20}$/.test(name)||filter.check(name))return flash(c,'Color name: 2-20 letters/numbers/spaces (no bad words)','bad');
   const kind=m.kind==='solid'?'solid':'gradient',anim=LIMANIM.includes(m.anim)?m.anim:(m.kind==='animated'?'flow':m.kind==='shine'?'shine':'none'),speed=Math.min(4,Math.max(.4,+m.speed||1)),hx=/^#[0-9a-f]{6}$/i;
@@ -631,10 +632,10 @@ const handlers={
   send(c,{t:'lbfind',q,exact:ex?{...pub(ex),ranks:rankOf(ex)}:null,matches:ms})},
  syncbal(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t||t.u.owner)return;t.u.bal=Math.max(0,t.u.xp);save();if(t.c)send(t.c,{t:'me',me:me(t.c)});flash(c,t.u.name+"'s balance set to "+t.u.xp.toLocaleString('en-US')+' XP','ok')},
  grant(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t)return;const n=Math.max(-1e6,Math.min(1e6,+m.xp|0));t.u.xp=Math.max(0,t.u.xp+n);gain(t.u,n);{const k=COLORS.find(x=>x[0]==t.u.color);if(k&&!t.u.owner&&t.u.xp<k[1])t.u.color='white'}t.u.bal=Math.max(0,t.u.bal+n);save();if(t.c)send(t.c,{t:'me',me:me(t.c)});lobby()},
- settag(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t||t.u.owner)return;const h=/^#[0-9a-f]{6}$/i,k=t.u.name.toLowerCase(),x=String(m.text||'').slice(0,16);
+ settag(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t)return;const h=/^#[0-9a-f]{6}$/i;if(t.u.owner){if(h.test(m.c1)&&h.test(m.c2)){db.ownerTag={c1:m.c1,c2:m.c2};save();lobby();flash(c,'Owner tag colors saved','ok')}return}const k=t.u.name.toLowerCase(),x=String(m.text||'').slice(0,16);
   if(!x)delete db.tags[k];else db.tags[k]={text:x,c1:h.test(m.c1)?m.c1:'#dddddd',c2:h.test(m.c2)?m.c2:'#aaaaaa'};t.u.tag='';save();lobby()},
  mytagcolor(c,m){if(!c.u||!c.acct||!c.u.mod||c.u.owner)return;const k=c.u.name.toLowerCase(),t=db.tags[k];if(!t)return flash(c,'You do not have a tag yet','warn');const h=/^#[0-9a-f]{6}$/i;if(!h.test(m.c1)||!h.test(m.c2))return;t.c1=m.c1;t.c2=m.c2;save();send(c,{t:'me',me:me(c)});lobby();flash(c,'Tag color saved','ok')},
- ownertag(c,m){if(!c.u?.owner||!c.acct)return;const h=/^#[0-9a-f]{6}$/i;if(h.test(m.c1)&&h.test(m.c2)){db.ownerTag={c1:m.c1,c2:m.c2};save();lobby()}}};
+ ownertag(c,m){if(!c.u?.owner||!c.acct)return;const h=/^#[0-9a-f]{6}$/i;if(h.test(m.c1)&&h.test(m.c2)){db.ownerTag={c1:m.c1,c2:m.c2};save();lobby();flash(c,'Owner tag colors saved','ok')}}};
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.gif':'image/gif','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.mp3':'audio/mpeg'};
 const ASSETS=['projectile.png','projectexplosion.gif','black-hole-loop-animation-on-black-background-isolated-transparent-alpha-png.webp','pixil-frame-0.png','coinconnect.png'];
 /* ---- domain lock + proxy blocker ---- */
