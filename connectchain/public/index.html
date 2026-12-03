@@ -43,7 +43,7 @@ main{display:grid;grid-template-columns:1fr 360px;gap:20px;padding:20px;width:10
 #pgc{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;font-size:38px;min-height:80px;margin:20px 0}#pgw{font-size:32px;width:min(700px,92%);text-align:center;border:3px solid var(--t1);margin:10px 0}#pgp,#ptpub,#ptmem{max-width:520px;margin:0 auto;text-align:left}#party button:disabled{opacity:.5;cursor:not-allowed}
 #rdbtn{position:fixed;right:16px;bottom:80px;z-index:25;background:#2563eb;box-shadow:0 4px 14px #0004}
 @keyframes limpulse{0%,100%{filter:brightness(.85) drop-shadow(0 0 1px var(--g))}50%{filter:brightness(1.45) drop-shadow(0 0 7px var(--g))}}@keyframes limflick{0%,100%{filter:brightness(1) drop-shadow(0 0 3px var(--g))}12%{filter:brightness(1.55) drop-shadow(0 0 8px var(--g))}27%{filter:brightness(.8) drop-shadow(0 0 2px var(--g))}41%{filter:brightness(1.4) drop-shadow(0 0 6px var(--g))}58%{filter:brightness(.9) drop-shadow(0 0 3px var(--g))}73%{filter:brightness(1.6) drop-shadow(0 0 9px var(--g))}88%{filter:brightness(1) drop-shadow(0 0 3px var(--g))}}@keyframes limhue{to{filter:hue-rotate(360deg)}}
-@keyframes limglow{50%{filter:drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 9px var(--g))}}@keyframes limflow{to{background-position:150% 0}}@keyframes limshine{to{background-position:166.67% 0}}.rfc{background:#fefce8;border:2px solid #facc15;border-radius:12px;padding:10px;margin:8px 0}
+@keyframes limcane{to{background-position:.8em 0}}@keyframes limglow{50%{filter:drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 9px var(--g))}}@keyframes limflow{to{background-position:150% 0}}@keyframes limshine{to{background-position:166.67% 0}}.rfc{background:#fefce8;border:2px solid #facc15;border-radius:12px;padding:10px;margin:8px 0}
 .nm{cursor:pointer}.pen{height:24px;width:auto;vertical-align:middle;image-rendering:pixelated;cursor:pointer}.c-white{color:#1f2937}.c-blue{color:#2563eb}.c-red{color:#dc2626}.c-yellow{color:#ca8a04}.c-green{color:var(--t1)}.c-orange{color:#ea580c}
 .c-blueg,.c-redorangeg,.c-greenhaze,.c-purplehaze,.c-rainbow,.owner{-webkit-background-clip:text;background-clip:text;color:transparent;background-size:300% 100%;animation:mv 4s linear infinite}
 .c-blueg{background-image:linear-gradient(90deg,#2563eb,#06b6d4,#2563eb)}.c-redorangeg{background-image:linear-gradient(90deg,#dc2626,#fb923c,#dc2626)}
@@ -115,7 +115,7 @@ html.redalert{transition:filter 2s;filter:sepia(1) saturate(7) hue-rotate(-45deg
 html.bh-hide{overflow:hidden}
 html.bh-hide body>*:not(#bhlayer):not(#bhdim):not(#bhblock):not(#coins):not(#telayer):not(#tebar):not(#sd):not(#fb):not(#scare){visibility:hidden}
 
-.fxw{position:relative;display:inline-block}.fxp{position:absolute;top:-5px;pointer-events:none;font-style:normal;font-size:.68em;opacity:0;animation:fxfall 2.6s linear infinite}
+.fxp.fxs{font-size:.5em;color:#bfdbfe;animation-duration:3.1s}.fxp.fxs img{display:block;width:.9em;max-width:none;height:auto;filter:drop-shadow(0 0 1px #3b82f6) drop-shadow(0 0 2px #93c5fd)}.fxw{position:relative;display:inline-block}.fxp{position:absolute;top:-5px;pointer-events:none;font-style:normal;font-size:.68em;opacity:0;animation:fxfall 2.6s linear infinite}
 @keyframes fxfall{0%{transform:translate(0,-4px) rotate(0);opacity:0}15%{opacity:1}100%{transform:translate(var(--dx,6px),26px) rotate(280deg);opacity:0}}
 .thx{position:relative;overflow:hidden;border-radius:14px;padding:12px;margin:8px 0;color:#3b1d0a;background:linear-gradient(135deg,#fff3dc,#ffd9a0,#fff3dc);background-size:200% 200%;animation:thxbg 6s ease-in-out infinite;border:2px solid #e67e22;box-shadow:0 0 14px rgba(230,126,34,.7)}@keyframes thxbg{50%{background-position:100% 100%}}
 .thx .lto{display:inline-block;background:#dc2626;color:#fff;font-weight:900;letter-spacing:1px;padding:3px 10px;border-radius:8px;animation:thxlto 1s ease-in-out infinite}@keyframes thxlto{50%{transform:scale(1.08);box-shadow:0 0 12px #fde047}}
@@ -201,7 +201,9 @@ $('gname').onkeydown=e=>{if(e.key=='Enter')guest()};
 function nm(u){const o=u.owner,L=typeof u.color=='string'&&u.color.startsWith('l_')&&limDefs[u.color],t=u.tag?`<span class="tag" style="background-image:linear-gradient(90deg,${o?ot.c1:(u.tc1||'#ddd')},${o?ot.c2:(u.tc2||'#aaa')},${o?ot.c1:(u.tc1||'#ddd')})">${esc(u.tag)}</span>`:'';
  return (u.mod?'🛡️':'')+(u.clan?`<span class="ctag" onclick="event.stopPropagation();openClan('${esc(u.clan)}')" title="View clan">[${esc(u.clan)}]</span>`:'')+nmFx(`<span class="nm ${L?'':o?((u.color&&u.color!='white'&&u.color!='ownerrainbow')?'c-'+u.color+' glow':'owner'):'c-'+u.color}" ${L?'style="'+limCss(L)+'" ':''}data-n="${esc(u.name)}">${esc(u.dn||u.name)}</span>`,L,u.np)+t}
 const FXG=[['🍂','-8px','0s','4%'],['🍁','7px','.7s','32%'],['🌰','-5px','1.4s','60%'],['🍂','9px','2s','88%']];
-function nmFx(h,L,np){if(L&&L.fx)h=`<span class="fxw">${h}${FXG.map(g=>`<i class="fxp" style="left:${g[3]};--dx:${g[1]};animation-delay:${g[2]}">${g[0]}</i>`).join('')}</span>`;return h}
+const FXSNOW=[['-5px','0s','3%'],['6px','.5s','17%'],['-7px','1.1s','31%'],['5px','1.7s','46%'],['-4px','.3s','60%'],['8px','2.2s','74%'],['-6px','1.4s','88%'],['4px','2.6s','96%']];
+const snowI=()=>'<img src="Clipart-Snowflake-Transparent-Image.png" alt="" onerror="this.replaceWith(document.createTextNode(\'❄\'))">';
+function nmFx(h,L,np){if(L&&L.fx==='snow')h=`<span class="fxw">${h}${FXSNOW.map(g=>`<i class="fxp fxs" style="left:${g[2]};--dx:${g[0]};animation-delay:${g[1]}">${snowI()}</i>`).join('')}</span>`;else if(L&&L.fx)h=`<span class="fxw">${h}${FXG.map(g=>`<i class="fxp" style="left:${g[3]};--dx:${g[1]};animation-delay:${g[2]}">${g[0]}</i>`).join('')}</span>`;return h}
 const xpOf=u=>u.owner?'∞':u.xp;
 function chall(n){if(partyOn)return toast('Leave Multiplayer first','warn');if(send({t:'challenge',to:n}))toast('Request sent to '+((lastList.find(x=>x.name==n)||{}).dn||n)+' — waiting up to 20 seconds…','ok')}
 function showReq(from,d){$('reqname').textContent=d||from;$('req').dataset.from=from;$('req').style.display='block';const b=$('bar');b.style.animation='none';void b.offsetWidth;b.style.animation='drain 20s linear forwards';clearTimeout(reqT);reqT=setTimeout(hideReq,20000)}
@@ -233,10 +235,11 @@ function doRedeem(){const v=$('rdc').value.trim();if(!v)return toast('Type a cod
 const setCodes=(n,on)=>{send({t:'setcodes',to:n,on,limit:$('cml')?+$('cml').value:5});closeMenu()};
 /* ===== Limited colors, Mega Lobby, Raffles ===== */
 const lt=h=>{const n=parseInt(h.slice(1),16),m=v=>Math.round(v+(255-v)*.55).toString(16).padStart(2,'0');return'#'+m(n>>16)+m(n>>8&255)+m(n&255)};
-const LIMDUR={flow:3,shine:2.6,pulse:2,flicker:1.3,hue:6};
+const LIMDUR={flow:3,shine:2.6,pulse:2,flicker:1.3,hue:6,cane:1.6};
 function limNorm(d){let k=d.kind,a=d.anim||'none';if(k=='animated'){k='gradient';a='flow'}else if(k=='shine'){k='gradient';a='shine'}return{k,a,sp:Math.min(4,Math.max(.4,+d.speed||1)),s:d.stops}}
 const limCss=d=>{if(!d)return'';const{k,a,sp,s}=limNorm(d),clip='-webkit-background-clip:text;background-clip:text;color:transparent;',dur=a in LIMDUR?(LIMDUR[a]/sp).toFixed(2)+'s':'',v=`--g:${d.glow||s[Math.floor(s.length/2)]};`;
  if(a=='flow')return v+clip+`background-image:linear-gradient(90deg,${s.concat(s[0]).join(',')});background-size:300% 100%;animation:limflow ${dur} linear infinite${d.glow?',limglow 1.8s ease-in-out infinite':''};filter:drop-shadow(0 0 3px var(--g))`;
+ if(a=='cane'){const r=s[0]||'#ff3434',w=s[1]||'#ffe6e6';return `--g:${d.glow||'#ff2d2d'};`+clip+`background-image:linear-gradient(45deg,${r} 25%,${w} 25%,${w} 50%,${r} 50%,${r} 75%,${w} 75%,${w});background-size:.8em .8em;-webkit-text-stroke:.055em #8e1b1b;paint-order:stroke fill;animation:limcane ${dur} linear infinite,limglow 1.8s ease-in-out infinite;filter:drop-shadow(0 0 3px var(--g))`}
  if(a=='shine'){const c0=s[0],c1=s[1]||lt(s[0]);return `--g:${c1};`+clip+`background-image:linear-gradient(110deg,${c0} 0%,${c1} 40%,${lt(c1)} 50%,${c1} 60%,${c0} 100%);background-size:250% 100%;animation:limshine ${dur} linear infinite;filter:drop-shadow(0 0 3px var(--g))`}
  const base=k=='solid'?'color:'+s[0]:clip+`background-image:linear-gradient(90deg,${s.join(',')})`;
  if(a=='pulse')return v+base+`;animation:limpulse ${dur} ease-in-out infinite`;
