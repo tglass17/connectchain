@@ -59,6 +59,22 @@ html.redalert{transition:filter 2s;filter:sepia(1) saturate(7) hue-rotate(-45deg
 #sd{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-size:min(7vw,64px);text-align:center;text-shadow:0 0 20px #000;background:rgba(220,38,38,.3)}
 #fb{position:fixed;inset:0;z-index:210;display:none;background:#fff}
 #scare{position:fixed;inset:0;background:#000;z-index:100;display:none;align-items:center;justify-content:center}#scare img{max-width:100%;max-height:100%}
+#hkw{margin-top:16px;text-align:center}
+#hkban{display:inline-block;transform:rotate(-7deg);font-weight:900;font-size:21px;letter-spacing:1px;color:#1d4ed8;background:#fff;border:3px solid #2563eb;border-radius:10px;padding:2px 12px;margin:0 0 -8px;position:relative;z-index:2;animation:hkalarm .8s ease-in-out infinite;text-shadow:0 0 6px #93c5fd}
+@keyframes hkalarm{0%,100%{transform:rotate(-7deg) scale(1);box-shadow:0 0 0 0 #2563eb88}50%{transform:rotate(-7deg) scale(1.1);box-shadow:0 0 18px 6px #3b82f6aa}}
+#hkb{width:100%;display:flex;align-items:center;gap:12px;justify-content:center;background:linear-gradient(135deg,#0b1d5e,#1d4ed8);color:#fff;border:3px solid #93c5fd;box-shadow:0 0 14px #3b82f688;padding:8px 12px;font-size:22px;font-weight:bold}
+#hkb img{height:70px;width:auto;object-fit:contain}
+#hkb .hkt{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.hkc{display:inline-flex;gap:4px;align-items:flex-end;height:26px;padding-top:10px}
+.hkc i{display:block;width:6px;height:14px;background:#cbd5e1;border-radius:1px;position:relative;opacity:.55}
+.hkc i.sh{height:19px}.hkc i.on{opacity:1;background:#fff}
+.hkc i.on::before{content:'';position:absolute;left:50%;bottom:100%;margin:0 0 1px -3px;width:6px;height:10px;border-radius:50% 50% 50% 50%/65% 65% 35% 35%;background:radial-gradient(circle at 50% 70%,#fff,#fde047 45%,#f97316);animation:hkfl .35s ease-in-out infinite alternate;box-shadow:0 0 6px 2px #fbbf24}
+@keyframes hkfl{from{transform:scale(1,1) rotate(-4deg)}to{transform:scale(.85,1.2) rotate(4deg)}}
+.hkc.big{height:auto;gap:9px;padding:26px 20px 8px;width:max-content;margin:10px auto 4px;background:linear-gradient(135deg,#0b1d5e,#1d4ed8);border-radius:12px;box-shadow:0 0 14px #3b82f666}.hkc.big i{width:13px;height:32px}.hkc.big i.sh{height:42px}.hkc.big i.on::before{width:13px;height:20px;margin:0 0 2px -6.5px}
+#hkm .hkwh{position:relative;width:300px;max-width:100%;margin:16px auto 8px}
+#hkm .hkptr{position:absolute;left:50%;top:-12px;margin-left:-14px;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:28px solid #facc15;filter:drop-shadow(0 2px 2px #0006);z-index:3}
+#hkcv{width:100%;height:auto;border-radius:50%;box-shadow:0 0 0 6px #1d4ed8,0 6px 20px #0006;display:block}
+#hkm .hkit{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #e5e7eb;text-align:left}
 #pollbox{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,92vw);background:#fff;border-radius:18px;padding:22px;box-shadow:0 8px 40px #0007;z-index:80;display:none}
 .po{position:relative;display:block;width:100%;text-align:left;margin:8px 0;padding:12px 16px;border-radius:12px;background:#e5e7eb;color:var(--tx);overflow:hidden;font-size:20px}
 .po i{position:absolute;left:0;top:0;bottom:0;background:var(--t6);z-index:0;transition:width .3s}.po span{position:relative;z-index:1}.po.me{outline:3px solid var(--t1)}
@@ -173,11 +189,11 @@ html.tkbrown{transition:filter 1.2s;filter:sepia(1) saturate(1.8) hue-rotate(-12
 <div id="spectate" class="stage" style="display:none"><div class="sin"><div class="sh">👁 Watching a match</div><div id="svs" class="sv"></div><div id="slife" style="font-size:2cqw"></div><div id="schain" class="sc"></div><div id="sturn" class="st"></div><div id="styp" class="sy"></div><div id="sfeed" class="sf"></div><button class="sb" onclick="stopWatch()">Back to lobby</button></div></div>
 <div id="endless" style="display:none"><h2 style="margin-top:0">♾️ Endless Mode</h2><div id="enst" style="font-size:22px"></div><div id="enchain"></div><div id="enmsg" style="font-size:24px;min-height:36px"></div>
 <input id="enw" placeholder="your word..." autocomplete="off" disabled><br><button class="go" onclick="endSub()">Go</button> <button class="no" onclick="endStop()">⏹ Stop</button> <button id="endback" style="display:none" onclick="endBack()">Back to lobby</button></div>
-<div id="party" style="display:none"><div id="ptl"></div><div id="ptr" style="display:none"></div><div id="ptg" style="display:none"><h2 style="margin-top:0">🎉 Multiplayer Game</h2><div id="pgp"></div><div id="pgc"></div><div id="pgt" style="font-size:24px"></div><div id="pgturn" style="font-size:24px;margin:12px"></div><div id="pgmsg" class="bad" style="font-size:20px;min-height:28px"></div><input id="pgw" placeholder="wait for your turn..." autocomplete="off" disabled><br><button class="go" onclick="ptSub()">Go</button> <button class="no" onclick="ptLeaveBtn()">Leave game</button><div style="font-size:26px;margin-top:16px;padding:14px;background:var(--t5);border-radius:14px;min-height:60px">Typing: <span id="pgopp" style="color:var(--t2)"></span></div></div></div>
-<div id="arena" style="display:none"><div id="vs"></div><div id="alife"></div><div id="chain"></div><div id="turn"></div>
+<div id="party" style="display:none"><div id="ptl"></div><div id="ptr" style="display:none"></div><div id="ptg" style="display:none"><h2 style="margin-top:0">🎉 Multiplayer Game</h2><div id="pgp"></div><div id="pgc"></div><div id="pgt" style="font-size:24px"></div><div id="pgturn" style="font-size:24px;margin:12px"></div><div id="hklf2"></div><div id="pgmsg" class="bad" style="font-size:20px;min-height:28px"></div><input id="pgw" placeholder="wait for your turn..." autocomplete="off" disabled><br><button class="go" onclick="ptSub()">Go</button> <button class="no" onclick="ptLeaveBtn()">Leave game</button><div style="font-size:26px;margin-top:16px;padding:14px;background:var(--t5);border-radius:14px;min-height:60px">Typing: <span id="pgopp" style="color:var(--t2)"></span></div></div></div>
+<div id="arena" style="display:none"><div id="vs"></div><div id="alife"></div><div id="hklf"></div><div id="chain"></div><div id="turn"></div>
 <input id="word" placeholder="type your word..." autocomplete="off" disabled><br><button class="go" onclick="sub()">Go</button> <button class="no" onclick="forfeit()">Forfeit</button> <button id="back" style="display:none" onclick="back()">Back to lobby</button>
 <div id="oppbox">Opponent typing: <span id="opp"></span></div></div></div></div>
-<div><div class="panel" id="endp"><button class="go" onclick="endStart()" style="width:100%">♾️ Endless Mode</button><small>Play against a bot, then press Stop to collect your XP.</small><button id="rfb" class="go" onclick="event.stopPropagation();openRaffle()" style="width:100%;margin-top:16px;background:#facc15;color:#000">🎟️ Raffle</button><small>Enter raffles to win prizes.</small><button class="go" onclick="partyOpen()" style="width:100%;margin-top:16px">🎉 Multiplayer Mode</button><small>Play with up to 6 players.</small></div>
+<div><div class="panel" id="endp"><button class="go" onclick="endStart()" style="width:100%">♾️ Endless Mode</button><small>Play against a bot, then press Stop to collect your XP.</small><button id="rfb" class="go" onclick="event.stopPropagation();openRaffle()" style="width:100%;margin-top:16px;background:#facc15;color:#000">🎟️ Raffle</button><small>Enter raffles to win prizes.</small><button class="go" onclick="partyOpen()" style="width:100%;margin-top:16px">🎉 Multiplayer Mode</button><small>Play with up to 6 players.</small><div id="hkw" style="display:none"><div id="hkban"></div><button id="hkb" onclick="event.stopPropagation();hkOpen()"><img src="/Untitled%20design%20(13).png" alt=""><span class="hkt"><span id="hkbt">HANUKKAH EVENT</span><span class="hkc" id="hkcd"></span></span></button><small id="hksm"></small></div></div>
 <div class="panel"><h2 style="margin-top:0">Online</h2><div id="list">Nobody yet…</div></div>
 <div class="panel" id="shopb" style="display:none"><button class="go" onclick="event.stopPropagation();openShop()" style="width:100%">🛍️ Item Shop</button><small>Nameplates, XP multipliers, limited colors &amp; themes.</small></div>
 <div class="panel" id="lbp" style="display:none"><h2 style="margin-top:0">🏆 Leaderboard</h2><div style="display:flex;gap:6px;margin-bottom:6px"><input id="lbq" maxlength="16" size="1" placeholder="🔎 Search a player…" onkeydown="if(event.key=='Enter')lbSearch()" style="flex:1;min-width:0"><button onclick="lbSearch()">Search</button></div><div id="lbr"></div><div id="lbs" style="margin:4px 0"></div><div id="lbt"></div><div id="lbl" style="margin-top:8px"></div></div>
@@ -400,7 +416,10 @@ function on(m){
  if(m.t=='poll')showPoll(m.poll,m.mine);
  if(m.t=='announce')banner('📢 '+m.from+': '+m.text,'ann',5000);
  if(m.t=='warned')banner('⚠️ Warning from '+m.by+' (#'+m.count+'): '+m.text,'wrn',8000);
- if(m.t=='scare'){const s=$('scare');$('scimg').src=m.img;s.style.display='flex';setTimeout(()=>s.style.display='none',1000)}
+ if(m.t=='scare'){const s=$('scare');$('scimg').src=m.free?hkFaceImg():m.img;s.style.display='flex';setTimeout(()=>s.style.display='none',1000)}
+ if(m.t=='me'&&m.me&&hkFor!==m.me.name){hkFor=m.me.name;hk=null;hkLast='';send({t:'hkget'})}
+ if(m.t=='hk'){hk=m;hkBtn();hkLifeUi();hkRender()}
+ if(m.t=='hkspin')hkAnim(m.idx,m.prize);
  if(m.t=='banlist'){const mm=$('menu');mm.style.display='block';mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><h3 style="margin:0 0 10px">Ban list</h3>`+(m.list.length?m.list.map(b=>`<div class="row"><span>${esc(b.name)} <small>${b.until?'until '+new Date(b.until).toLocaleString():'forever'}${b.reason?' — '+esc(b.reason):''}</small></span><button onclick="send({t:'unban',name:'${esc(b.name)}'})">Unban</button></div>`).join(''):'Nobody is banned.')}
  if(m.t=='spec'){hideReq();$('welcome').style.display='none';$('arena').style.display='none';$('spectate').style.display='';specRender(m)}
  if(m.t=='spectype'){const e=$('styp'+m.who);if(e)e.textContent=m.text}
@@ -900,6 +919,59 @@ function blackHole(m){if(teBusy)return;teBusy=true;coinPos={};const R=document.d
  tt(()=>{W.innerHTML='';W.style.opacity='1';W.style.transition='none';dim.style.display='none'},m.startIn+3600);
  tt(()=>{lab.style.opacity='0'},m.startIn+7000);
  tt(()=>{L.style.display='none';teBusy=false},m.startIn+3500+7500+800)}
+/* ===== Hanukkah event ===== */
+let hk=null,hkFor='',hkSpin=false,hkRot=0,hkLast='',hkFace='';
+const HKO=['first','second','third','fourth','fifth','sixth','seventh','eighth'];
+const HKP=[{k:'xp',t:'2,000 XP',c:'#1d4ed8'},{k:'color',t:'Hanukkah Color',s:'3% chance',c:'#facc15'},{k:'tok',t:'Token Explosion',c:'#3b82f6'},{k:'scare',t:'Jumpscare',c:'#1e3a8a'},{k:'hole',t:'Black Hole',c:'#2563eb'},{k:'life',t:'Extra Life',c:'#60a5fa'}];
+const HKT={xp:'2,000 XP! 🎉',color:'the Hanukkah limited color! 🕎 Pick it in your colors.',tok:'a free Token Explosion! 🪙',scare:'a free Jumpscare! 👻',hole:'a free Black Hole! 🕳️',life:'an extra life! ❤️ Use it during a game.'};
+const hkCandles=n=>{let h='',k=0;for(let i=0;i<9;i++){if(i==4)h+=`<i class="sh${n>0?' on':''}"></i>`;else{h+=`<i class="${k<n?'on':''}"></i>`;k++}}return h};
+function hkBtn(){const w=$('hkw');if(!w||!hk)return;if(hk.state=='over'){w.style.display='none';return}w.style.display='';const pr=hk.state=='prizes';
+ $('hkban').style.display=pr?'none':'';if(!pr)$('hkban').textContent=hk.left+' DAY'+(hk.left==1?'':'S')+' TILL GONE';
+ $('hkcd').innerHTML=hkCandles(pr?8:hk.day);$('hkbt').textContent=pr?'HANUKKAH PRIZES':'HANUKKAH EVENT';
+ $('hksm').textContent=pr?'The event is over — use your leftover prizes':'Get the '+HKO[Math.max(0,hk.day-1)]+' day of Hanukkah Reward'}
+function hkOpen(){if(!you)return toast('Log in or pick a username first','warn');if(!hk)return;const mm=$('menu');mm.style.display='block';hkRender(true);send({t:'hkget'})}
+function hkDraw(cv){const g=cv.getContext('2d');g.clearRect(0,0,300,300);
+ for(let i=0;i<6;i++){const a0=(-90+i*60)*Math.PI/180,a1=a0+Math.PI/3,P=HKP[i];g.beginPath();g.moveTo(150,150);g.arc(150,150,146,a0,a1);g.closePath();g.fillStyle=P.c;g.fill();g.strokeStyle='#fff';g.lineWidth=3;g.stroke();
+  g.save();g.translate(150,150);g.rotate(a0+Math.PI/6);g.fillStyle=P.k=='color'?'#1e3a8a':'#fff';g.textAlign='right';g.textBaseline='middle';
+  if(P.s){g.font='bold 14px sans-serif';g.fillText(P.t,136,-8);g.font='bold 12px sans-serif';g.fillText(P.s,136,9)}else{g.font='bold 14px sans-serif';g.fillText(P.t,136,0)}g.restore()}
+ g.beginPath();g.arc(150,150,22,0,7);g.fillStyle='#fff';g.fill();g.lineWidth=4;g.strokeStyle='#1d4ed8';g.stroke();g.font='22px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#1d4ed8';g.fillText('🕎',150,152)}
+function hkRender(force){const mm=$('menu');if(!hk||hkSpin||mm.style.display=='none'||(!force&&!$('hkm')))return;
+ const pr=hk.state=='prizes',soon=hk.state=='soon',inv=hk.inv||{},n=hk.day||0;
+ const names={tok:['🪙','Token Explosion'],hole:['🕳️','Black Hole'],scare:['👻','Jumpscare'],life:['❤️','Extra Life']};
+ const items=['tok','hole','scare','life'].filter(k=>inv[k]>0).map(k=>`<div class="hkit"><span>${names[k][0]} <b>${names[k][1]}</b> ×${inv[k]}</span>${k=='life'?'<small>use it inside a game</small>':`<button class="go" onclick="hkUse('${k}')">Use</button>`}</div>`).join('');
+ let spinBox='';
+ if(pr)spinBox='<p style="font-size:19px">🕎 The Hanukkah event has ended. You can still use the prizes you won.</p>';
+ else{
+  spinBox=`<div class="hkwh"><div class="hkptr"></div><canvas id="hkcv" width="300" height="300"></canvas></div>`;
+  if(!hk.acct)spinBox+='<p style="font-size:19px">Log in with an account to spin the wheel.</p>';
+  else if(soon)spinBox+='<p style="font-size:19px">🕯️ The event starts <b>tomorrow</b>! Come back then to spin the wheel.</p><button disabled>Starts tomorrow</button>';
+  else if(hk.spun)spinBox+='<p style="font-size:19px;color:#1d4ed8"><b>Wheel spins are up for today.</b><br>Wait till tomorrow for the next one!</p>';
+  else spinBox+=`<button class="go" id="hkgo" onclick="hkGo()" style="font-size:24px;background:#1d4ed8">🎡 SPIN THE WHEEL</button>${hk.owner?'<br><small>(owner preview — unlimited spins)</small>':''}`}
+ mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><div id="hkm" style="text-align:center"><h3 style="margin:0">🕎 Hanukkah Event</h3>`+(pr?'':`<div class="hkc big">${hkCandles(n)}</div><div style="font-size:18px;color:#1d4ed8"><b>${soon?'Starts tomorrow':'Day '+n+' of '+hk.days}</b> · ${hk.left} day${hk.left==1?'':'s'} till gone</div><p style="font-size:21px;margin:10px 0 0"><b>Get the ${HKO[Math.max(0,n-1)]} day of Hanukkah Reward</b></p>`)+
+  spinBox+(hkLast&&!pr?`<div style="background:#dbeafe;border-radius:12px;padding:10px;margin:12px 0;font-size:20px">🎉 You won ${hkLast}</div>`:'')+
+  `<div id="hksc" style="display:none;margin:10px 0"><input id="hksn" list="hksl" placeholder="player username" autocomplete="off" style="width:60%;border:2px solid var(--t1)"><datalist id="hksl">${(lastList||[]).filter(x=>!x.owner&&you&&x.name!=you.name).map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist> <br><small>Upload the image to scare them with:</small><br><input type="file" id="hksf" accept="image/*" onchange="hkLoadScare(this)"><span id="hkst">${hkScareData?' ✅ image ready':''}</span><br><button class="go" onclick="hkScareGo()">Send 👻</button></div>`+
+  `<hr><b>🎁 Your prizes</b><div style="margin-top:6px">${items||'<small>Nothing yet — spin the wheel!</small>'}</div>`+
+  (pr?'':'<hr><small>Prizes on the wheel: 2,000 XP · Hanukkah Color (3%) · free Token Explosion · free Jumpscare · free Black Hole · 1 extra life. One spin a day for 8 days.</small>')+`</div>`;
+ const cv=$('hkcv');if(cv){hkDraw(cv);cv.style.transform='rotate('+hkRot+'deg)'}}
+function hkGo(){if(hkSpin)return;const b=$('hkgo');if(b)b.disabled=true;hkLast='';send({t:'hkspin'});setTimeout(()=>{if(!hkSpin&&$('hkgo'))$('hkgo').disabled=false},2500)}
+function hkAnim(idx,prize){const cv=$('hkcv');if(!cv){hkLast=HKT[prize];hkRender();return}hkSpin=true;const b=$('hkgo');if(b)b.disabled=true;
+ hkRot=Math.ceil(hkRot/360)*360+360*6-(idx*60+30)+(Math.random()-.5)*36;cv.style.transition='transform 5s cubic-bezier(.12,.6,.1,1)';cv.style.transform='rotate('+hkRot+'deg)';
+ setTimeout(()=>{hkSpin=false;hkLast=HKT[prize];hkRender();hkBtn();hkLifeUi()},5300)}
+function hkUse(k){if(k=='scare'){const e=$('hksc');if(e){e.style.display=e.style.display=='none'?'':'none';const i=$('hksn');if(i)i.focus()}return}send({t:'hkuse',k});if(k=='tok'||k=='hole')closeMenu()}
+let hkScareData='';try{hkScareData=localStorage.hkScareImg||''}catch(e){}
+function hkLoadScare(inp){const f=inp.files[0];if(!f)return;const img=new Image(),url=URL.createObjectURL(f);img.onload=()=>{const k=Math.min(1,600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,img.width*k);c.height=Math.max(1,img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);hkScareData=c.toDataURL('image/jpeg',.8);try{localStorage.hkScareImg=hkScareData}catch(e){}URL.revokeObjectURL(url);const t=$('hkst');if(t)t.textContent=' ✅ image ready'};img.onerror=()=>toast('That file is not an image','bad');img.src=url}
+function hkScareGo(){const n=($('hksn')||{}).value;if(!n||!n.trim())return toast('Type a player username','warn');if(!hkScareData)return toast('Upload an image first','warn');send({t:'hkuse',k:'scare',to:n.trim(),img:hkScareData})}
+function hkFaceImg(){if(hkFace)return hkFace;const c=document.createElement('canvas');c.width=c.height=500;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,500,500);
+ g.fillStyle='#e5e7eb';g.beginPath();g.ellipse(250,262,150,205,0,0,7);g.fill();g.fillStyle='#000';
+ g.beginPath();g.ellipse(195,225,40,66,-.1,0,7);g.fill();g.beginPath();g.ellipse(305,225,40,66,.1,0,7);g.fill();
+ g.fillStyle='#ef4444';g.beginPath();g.arc(195,238,13,0,7);g.fill();g.beginPath();g.arc(305,238,13,0,7);g.fill();
+ g.fillStyle='#000';g.beginPath();g.moveTo(170,350);for(let i=0;i<=8;i++)g.lineTo(170+i*20,i%2?350:390);g.lineTo(330,420);for(let i=8;i>=0;i--)g.lineTo(170+i*20,i%2?420:380);g.closePath();g.fill();
+ return hkFace=c.toDataURL('image/png')}
+function hkLifeUi(){const n=hk&&hk.inv?hk.inv.life|0:0,a=$('hklf'),b=$('hklf2');if(!a||!b)return;
+ const inB=!!live&&$('arena').style.display!='none',mem=partyOn&&pst&&pst.state=='playing'&&you?(pst.members.find(x=>x.name==you.name)||{}):null,inP=!!(mem&&mem.name&&!mem.out&&!mem.spec&&!mem.left);
+ const h=n>0?`<button onclick="send({t:'hkuse',k:'life'})" style="background:#ef4444;margin:6px">❤️ Use Extra Life (${n})</button>`:'';
+ const ha=n>0&&inB&&!(you&&you.owner)?h:'',hb=n>0&&inP?h:'';if(a.innerHTML!==ha)a.innerHTML=ha;if(b.innerHTML!==hb)b.innerHTML=hb}
+setInterval(hkLifeUi,1000);setInterval(()=>{if(you)send({t:'hkget'})},300000);
 function closeMenu(){clanShown=null;$('menu').style.display='none';showReqs=false;showRpt=false;liveOpen=false;roomsPending=false}
 const RC={player:'Player behavior',name:'Inappropriate name or display name',chat:'Chatroom message',bug:'Bug or problem',other:'Something else'};
 const reportBlock=n=>`<hr><button class="no" onclick="openReport({target:'${esc(n)}',cat:'player'})">🚩 Report player</button>`;
