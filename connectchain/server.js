@@ -21,7 +21,7 @@ let wBag=[],wLast='';
 function nextWord(){if(!wBag.length){wBag=[...new Set(WORDS)];for(let i=wBag.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[wBag[i],wBag[j]]=[wBag[j],wBag[i]]}if(wBag.length>1&&wBag[wBag.length-1]===wLast){const j=Math.random()*(wBag.length-1)|0;[wBag[wBag.length-1],wBag[j]]=[wBag[j],wBag[wBag.length-1]]}}wLast=wBag.pop();return wLast}
 const online=new Map(),bans={};let clients=new Set();
 const send=(c,o)=>c.ws.readyState===1&&c.ws.send(JSON.stringify(o));
-const pub=u=>{const t=u.owner?null:db.tags[u.name.toLowerCase()];return{name:u.name,dn:u.display||u.name,xp:u.xp,color:u.color,tag:t?t.text:u.tag,clan:u.clan&&db.clans&&db.clans[u.clan]?db.clans[u.clan].name:'',tc1:t&&t.c1,tc2:t&&t.c2,owner:!!u.owner,mod:!!u.mod,alpha:!!u.alpha,rv:!!u.reqview,re:!!u.reqedit,lev:u.lev?u.lev.limit:0,fm:!!u.fm,codes:!!u.codes,cl:u.codes?(u.codeLimit||0):0,qm:!!u.qmod}};
+const pub=u=>{const t=u.owner?null:db.tags[u.name.toLowerCase()];return{name:u.name,dn:u.display||u.name,xp:u.xp,color:u.color,tag:t?t.text:u.tag,clan:u.clan&&db.clans&&db.clans[u.clan]?db.clans[u.clan].name:'',tc1:t&&t.c1,tc2:t&&t.c2,owner:!!u.owner,mod:!!u.mod,alpha:!!u.alpha,rv:!!u.reqview,re:!!u.reqedit,lev:u.lev?u.lev.limit:0,fm:!!u.fm,cmk:!!u.cmk,codes:!!u.codes,cl:u.codes?(u.codeLimit||0):0,qm:!!u.qmod}};
 const dn=u=>u.display||u.name;
 const specState=bt=>({t:'spec',p:bt.p.map(c=>pub(c.u)),chain:bt.chain,lives:bt.lives,turn:bt.turn,live:bt.live});
 const me=c=>({...pub(c.u),bal:c.u.bal,mult:c.u.mult,account:!!c.acct,lim:c.u.lim||[],themes:c.u.owner?['rainbow']:(c.u.themes||[]),creq:(db.clans[c.u.creq]||{}).name||''});
@@ -365,17 +365,18 @@ const handlers={
   if(x.used.length>=x.max)return flash(c,'Code is expired','bad');
   if(x.used.some(n=>lc(n)==lc(c.u.name)))return flash(c,'You already redeemed this code','warn');
   x.used.push(c.u.name);(x.log=x.log||[]).push({n:c.u.name,at:now});c.rfail=0;if(x.xp>0)addXp(c,x.xp);let cn='';if(x.color&&hasLim(x.color)&&!c.u.owner){c.u.lim=c.u.lim||[];if(!c.u.lim.includes(x.color))c.u.lim.push(x.color);cn=db.limcolors[x.color].name;send(c,{t:'me',me:me(c)})}save();send(c,{t:'redeemed',xp:x.xp,color:cn});pushCodes()},
- limcreate(c,m){if(!c.u?.owner||!c.acct)return;const name=String(m.name||'').trim().replace(/\s+/g,' ');
+ limcreate(c,m){if(!c.acct||!(c.u?.owner||c.u?.cmk))return;const mk=!c.u.owner;if(mk){if(Date.now()-(c.lcAt||0)<4000)return flash(c,'Slow down a little','warn');c.lcAt=Date.now()}const name=String(m.name||'').trim().replace(/\s+/g,' ');
   if(!/^[A-Za-z0-9 ]{2,20}$/.test(name)||filter.check(name))return flash(c,'Color name: 2-20 letters/numbers/spaces (no bad words)','bad');
   const kind=m.kind==='solid'?'solid':'gradient',anim=LIMANIM.includes(m.anim)?m.anim:(m.kind==='animated'?'flow':m.kind==='shine'?'shine':'none'),speed=Math.min(4,Math.max(.4,+m.speed||1)),hx=/^#[0-9a-f]{6}$/i;
   const stops=(Array.isArray(m.stops)?m.stops:[]).map(String).filter(x=>hx.test(x)).slice(0,3).map(x=>x.toLowerCase());
   if(!stops.length||(kind!=='solid'&&stops.length<2))return flash(c,'Pick '+(kind==='solid'?'a color':'at least 2 colors'),'bad');
   if(kind==='solid'&&anim==='flow')return flash(c,'Flow needs a gradient (2 or more colors)','bad');
   const id='l_'+name.toLowerCase().replace(/[^a-z0-9]/g,'');if(hasLim(id))return flash(c,'A limited color with that name already exists','bad');
-  if(Object.keys(db.limcolors).length>=40)return flash(c,'Too many limited colors (max 40). Delete one first.','bad');
-  db.limcolors[id]={id,name,kind,anim,speed,price:Math.max(0,Math.min(1e7,Math.floor(+m.price)||0)),stops:kind==='solid'?stops.slice(0,1):stops};save();pushLim();send(c,{t:'limmade',id,name});flash(c,'Limited color "'+name+'" created','ok')},
- limprice(c,m){if(!c.u?.owner||!c.acct)return;const id=String(m.id||'');if(!hasLim(id)||id===THX_ID)return;const p=Math.max(0,Math.min(1e7,Math.floor(+m.price)||0));db.limcolors[id].price=p;save();pushLim();for(const x of online.values())send(x,shopMsg());flash(c,p?db.limcolors[id].name+' is now in the shop for '+p.toLocaleString('en-US')+' XP':db.limcolors[id].name+' removed from the shop','ok')},
- limdel(c,m){if(!c.u?.owner||!c.acct)return;const id=String(m.id||'');if(!hasLim(id))return;delete db.limcolors[id];
+  if(Object.keys(db.limcolors).length>=(mk?30:40))return flash(c,'Too many limited colors right now. Ask the owner.','bad');
+  if(mk&&Object.values(db.limcolors).filter(d=>d.by&&lc(d.by)===lc(c.u.name)).length>=10)return flash(c,'You can make up to 10 colors. Delete one of yours that nobody owns first.','bad');
+  db.limcolors[id]={id,name,by:c.u.name,kind,anim,speed,price:Math.max(0,Math.min(1e7,Math.floor(+m.price)||0)),stops:kind==='solid'?stops.slice(0,1):stops};save();pushLim();send(c,{t:'limmade',id,name});flash(c,'Limited color "'+name+'" created','ok')},
+ limprice(c,m){if(!c.acct||!(c.u?.owner||c.u?.cmk))return;const id=String(m.id||'');if(!hasLim(id)||id===THX_ID)return;if(!c.u.owner&&!(db.limcolors[id].by&&lc(db.limcolors[id].by)===lc(c.u.name)))return flash(c,'You can only sell colors you made','bad');const p=Math.max(0,Math.min(1e7,Math.floor(+m.price)||0));db.limcolors[id].price=p;save();pushLim();for(const x of online.values())send(x,shopMsg());flash(c,p?db.limcolors[id].name+' is now in the shop for '+p.toLocaleString('en-US')+' XP':db.limcolors[id].name+' removed from the shop','ok')},
+ limdel(c,m){if(!c.acct||!(c.u?.owner||c.u?.cmk))return;const id=String(m.id||'');if(!hasLim(id))return;if(!c.u.owner){const d=db.limcolors[id];if(!d.by||lc(d.by)!==lc(c.u.name))return flash(c,'You can only delete colors you made','bad');if(Object.values(db.users).some(u=>(u.lim||[]).includes(id)))return flash(c,'Players already own that color, so only the owner can delete it','bad')}delete db.limcolors[id];
   for(const u of Object.values(db.users)){if(u.lim)u.lim=u.lim.filter(x=>x!==id);if(u.color===id)u.color='white'}
   for(const r of db.raffles)if(!r.done&&r.reward.color===id)r.reward.color='';
   for(const p of parties.values())if(p.reward&&p.reward.color===id)p.reward.color='';
@@ -497,6 +498,7 @@ const handlers={
   const t=String(m.text||'').replace(/\s+/g,' ').trim().slice(0,300);if(!t){if(!old)return;delete db.facts[lk];save();for(const x of online.values())send(x,factsMsg());return flash(c,'Fact removed for '+u.name,'ok')}
   db.facts[lk]={name:u.name,text:t,at:old?old.at:Date.now(),by:old&&old.by?old.by:c.u.name,edited:old?Date.now():0};save();for(const x of online.values())send(x,factsMsg());flash(c,(old?'Fact updated for ':'Fact saved for ')+u.name,'ok')},
  setfm(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t||t.u.owner||db.users[t.u.name]!==t.u)return;if(m.on)t.u.fm=true;else delete t.u.fm;save();if(t.c)send(t.c,{t:'me',me:me(t.c)});lobby();flash(c,(m.on?'Fact Maker granted to ':'Fact Maker revoked from ')+t.u.name,'ok')},
+ setcmk(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t||t.u.owner||db.users[t.u.name]!==t.u)return;if(m.on)t.u.cmk=true;else delete t.u.cmk;save();if(t.c)send(t.c,{t:'me',me:me(t.c)});lobby();flash(c,(m.on?'Color Maker granted to ':'Color Maker revoked from ')+t.u.name,'ok')},
  factget(c,m){if(!c.u||Date.now()-(c.fgAt||0)<250)return;c.fgAt=Date.now();const k=acctName(String(m.name||'').slice(0,24)),f=k&&db.facts[k.toLowerCase()];if(!f)return flash(c,'No fact found','warn');send(c,{t:'factis',name:f.name,dn:db.users[k]?dn(db.users[k]):f.name,text:f.text,edit:!!m.edit&&c.acct&&(c.u.owner||(c.u.fm&&f.by===c.u.name))})},
  unbanlinked(c,m){if(!c.u?.owner||!c.acct)return;const k=acctName(m.to),u=k&&db.users[k];if(!u)return flash(c,'Account not found (terminated accounts are deleted)','bad');
   const lk=linkedOf(u);for(const d of new Set([...lk.devs,...(u.devs||[])]))delete db.devbans[d];for(const x of lk.users)delete db.bans[lc(x.name)];save();flash(c,'Unbanned '+lk.users.length+' account(s) and cleared their devices','ok');send(c,{t:'acctdone',name:u.name})},
