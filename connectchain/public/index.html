@@ -930,10 +930,10 @@ function hkBtn(){const w=$('hkw');if(!w||!hk)return;if(hk.state=='over'){w.style
  $('hkcd').innerHTML=hkCandles(pr?8:hk.day);$('hkbt').textContent=pr?'HANUKKAH PRIZES':'HANUKKAH EVENT';
  $('hksm').textContent=pr?'The event is over — use your leftover prizes':'Get the '+HKO[Math.max(0,hk.day-1)]+' day of Hanukkah Reward'}
 function hkOpen(){if(!you)return toast('Log in or pick a username first','warn');if(!hk)return;const mm=$('menu');mm.style.display='block';hkRender(true);send({t:'hkget'})}
-function hkDraw(cv){const g=cv.getContext('2d');g.clearRect(0,0,300,300);
+function hkDraw(cv,again){if(!again&&document.fonts&&document.fonts.load)document.fonts.load("15px 'Fredoka One'").then(()=>{if(cv.isConnected)hkDraw(cv,1)}).catch(()=>{});const g=cv.getContext('2d');g.clearRect(0,0,300,300);
  for(let i=0;i<6;i++){const a0=(-90+i*60)*Math.PI/180,a1=a0+Math.PI/3,P=HKP[i];g.beginPath();g.moveTo(150,150);g.arc(150,150,146,a0,a1);g.closePath();g.fillStyle=P.c;g.fill();g.strokeStyle='#fff';g.lineWidth=3;g.stroke();
   g.save();g.translate(150,150);g.rotate(a0+Math.PI/6);g.fillStyle=P.k=='color'?'#1e3a8a':'#fff';g.textAlign='right';g.textBaseline='middle';
-  if(P.s){g.font='bold 14px sans-serif';g.fillText(P.t,136,-8);g.font='bold 12px sans-serif';g.fillText(P.s,136,9)}else{g.font='bold 14px sans-serif';g.fillText(P.t,136,0)}g.restore()}
+  if(P.s){g.font="15px 'Fredoka One',sans-serif";g.fillText(P.t,136,-8);g.font="13px 'Fredoka One',sans-serif";g.fillText(P.s,136,9)}else{g.font="15px 'Fredoka One',sans-serif";g.fillText(P.t,136,0)}g.restore()}
  g.beginPath();g.arc(150,150,22,0,7);g.fillStyle='#fff';g.fill();g.lineWidth=4;g.strokeStyle='#1d4ed8';g.stroke();g.font='22px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#1d4ed8';g.fillText('🕎',150,152)}
 function hkRender(force){const mm=$('menu');if(!hk||hkSpin||mm.style.display=='none'||(!force&&!$('hkm')))return;
  const pr=hk.state=='prizes',soon=hk.state=='soon',inv=hk.inv||{},n=hk.day||0;
