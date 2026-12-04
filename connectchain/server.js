@@ -284,6 +284,14 @@ function giveReward(name,r){const k=acctName(name),u=k&&db.users[k];if(!u||u.own
  if(r.color&&hasLim(r.color)){u.lim=u.lim||[];if(!u.lim.includes(r.color))u.lim.push(r.color)}
  if(r.mult&&r.mult>u.mult)u.mult=r.mult;
  save();const c=find(u.name);if(c&&c.u===u)send(c,{t:'me',me:me(c)});return true}
+// ---- Hanukkah event: 8 days, one wheel spin per day, prizes kept in u.hk ----
+const HK_START=Date.parse(process.env.HK_START||'2026-12-04T05:00:00Z'),HK_DAYS=8,HK_DAY=864e5,HK_END=HK_START+HK_DAYS*HK_DAY,HK_COL='l_hanukkah',HK_XP=2000;
+const HK_PRIZES=['xp','color','tok','scare','hole','life'],HK_W=[2500,300,1800,1800,1800,1800],HK_ITEMS=['tok','scare','hole','life'];
+const hkData=u=>{const h=u.hk=u.hk&&typeof u.hk==='object'?u.hk:{};h.d=Array.isArray(h.d)?h.d:[];h.inv=h.inv&&typeof h.inv==='object'?h.inv:{};return h};
+function hkMsg(c){const now=Date.now(),u=c.u,h=hkData(u),inv={};for(const k of HK_ITEMS)inv[k]=Math.max(0,h.inv[k]|0);const has=HK_ITEMS.some(k=>inv[k]>0);
+ if(now>=HK_END)return{t:'hk',state:has?'prizes':'over',inv,acct:!!c.acct,owner:!!u.owner};
+ const d=now<HK_START?-1:Math.floor((now-HK_START)/HK_DAY);
+ return{t:'hk',state:d<0?'soon':'on',left:Math.ceil((HK_END-now)/HK_DAY),day:d+1,days:HK_DAYS,spun:d>=0&&!u.owner&&h.d.includes(d),inv,acct:!!c.acct,owner:!!u.owner}}
 const pubN=n=>db.users[n]?pub(db.users[n]):{name:n,dn:n,color:'white',xp:0};
 // ---- raffles ----
 const rtim=new Map();let rpT=0;
@@ -534,6 +542,25 @@ const handlers={
   if(evt||Date.now()<evtCool)return flash(c,'A token explosion just ran or is running. Try again in a bit.','warn');
   if(c.u.bal<EV_COST||c.u.xp<EV_COST)return flash(c,'You need 10,000 XP to buy a Token Explosion','bad');
   c.u.xp-=EV_COST;c.u.bal-=EV_COST;gain(c.u,-EV_COST);{const k=COLORS.find(x=>x[0]==c.u.color);if(k&&c.u.xp<k[1])c.u.color='white'}if(c.acct)save();send(c,{t:'me',me:me(c)});startEvent(c.u,undefined,'bought')},
+ hkget(c){send(c,hkMsg(c))},
+ hkspin(c){if(!c.u||!c.acct)return flash(c,'Log in to an account to spin the wheel','warn');
+  const now=Date.now();if(now<HK_START)return flash(c,'The Hanukkah event starts tomorrow!','warn');if(now>=HK_END)return flash(c,'The Hanukkah event is over','warn');
+  const u=c.u,h=hkData(u),d=Math.floor((now-HK_START)/HK_DAY);
+  if(!u.owner&&h.d.includes(d))return send(c,hkMsg(c));
+  if(!u.owner)h.d.push(d);
+  const can=hasLim(HK_COL)&&(u.owner||!(u.lim||[]).includes(HK_COL)),w=HK_W.map((x,i)=>i===1&&!can?0:x),tot=w.reduce((a,b)=>a+b,0);
+  let r=crypto.randomInt(tot),idx=0;for(;idx<w.length-1;idx++){if(r<w[idx])break;r-=w[idx]}
+  const k=HK_PRIZES[idx];
+  if(k==='xp')giveReward(u.name,{xp:HK_XP});else if(k==='color')giveReward(u.name,{color:HK_COL});else h.inv[k]=(h.inv[k]|0)+1;
+  save();send(c,{t:'hkspin',idx,prize:k,day:d+1});send(c,hkMsg(c))},
+ hkuse(c,m){if(!c.u||!c.acct)return;const k=String(m.k),u=c.u,h=hkData(u);if(!HK_ITEMS.includes(k)||(h.inv[k]|0)<1)return flash(c,'You do not have that prize','bad');
+  const done=()=>{h.inv[k]=Math.max(0,(h.inv[k]|0)-1);save();send(c,hkMsg(c))};
+  if(k==='tok'||k==='hole'){if(evt||Date.now()<evtCool)return flash(c,'An event just ran or is running. Try again in a bit.','warn');done();return startEvent(u,k==='hole'?'blackhole':undefined,'spawned')}
+  if(k==='scare'){const t=target(m.to);if(!t||!t.c||t.c===c)return flash(c,'That player is not online','warn');if(t.u.owner)return flash(c,'You cannot jumpscare the owner','bad');
+   if(Date.now()-(c.lastScare||0)<10000)return flash(c,'Wait a few seconds before another jumpscare','warn');c.lastScare=Date.now();done();const im=m.img;send(t.c,typeof im==='string'&&im.length<=400000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(im)?{t:'scare',img:im}:{t:'scare',free:1});return flash(c,'Jumpscare sent! 👻','ok')}
+  const bt=c.bt;if(bt&&bt.live){const i=bt.p.indexOf(c);if(i<0||bt.lives[i]>=5)return flash(c,'You cannot use it right now','warn');bt.lives[i]++;done();push(bt);return flash(c,'❤️ Extra life used!','ok')}
+  const p=c.party;if(p&&p.state==='playing'){const x=p.m.find(y=>y.c===c);if(x&&!x.out&&!x.spec&&!x.left&&x.lives<PLIVES+2){x.lives++;done();ptPush(p);return flash(c,'❤️ Extra life used!','ok')}}
+  return flash(c,'Use your extra life during a game (1v1 battle or Multiplayer)','warn')},
  coin(c,m){const e=evt;if(!e||m.ev!==e.id)return;const cn=e.coins.get(m.id|0);if(!cn)return;const now=Date.now()-e.coinsAt;if(now<cn.t-1500||now>cn.t+cn.life+2500)return;
   const k=lc(c.u.name)+(c.acct?'':'#g'),set=e.claims[k]=e.claims[k]||new Set();if(set.has(cn.id)||Date.now()-(c.lastCoin||0)<60)return;c.lastCoin=Date.now();set.add(cn.id);
   const xp=cn.mega?500:cn.inv?300:cn.big?100:10;addXp(c,xp);qProg(c,'event');send(c,{t:'coinok',id:cn.id,xp,big:cn.big||!!cn.inv,mega:!!cn.mega})},
