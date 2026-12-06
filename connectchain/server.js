@@ -4,10 +4,17 @@ const PORT=process.env.PORT||3000,OWNER='guynamedtucker',DB='data.json';
 let db={users:{},tokens:{},ownerTag:{c1:'#ff0080',c2:'#00d4ff'}};try{db=JSON.parse(fs.readFileSync(DB))}catch{}db.tags=db.tags||{};
 const RURL=process.env.UPSTASH_REDIS_REST_URL,RTOK=process.env.UPSTASH_REDIS_REST_TOKEN;
 const rcmd=a=>fetch(RURL,{method:'POST',headers:{Authorization:'Bearer '+RTOK},body:JSON.stringify(a)}).then(r=>r.json());
-const flush=()=>{const d=JSON.stringify(db);fs.writeFile(DB,d,()=>{});if(RURL)rcmd(['SET','connectchain',d]).catch(e=>console.log('remote save failed',e.message))};
-let st=0;const save=()=>{if(!st)st=setTimeout(()=>{st=0;flush()},RURL?10000:500)};
+/* Upstash saves are compressed (gzip) and sent at most once per REMOTE_SAVE_SECS (default 90), and only if something changed. The local data.json is still written right away. */
+const zlib=require('zlib'),REMOTE_MS=Math.max(15,+process.env.REMOTE_SAVE_SECS||90)*1000,REMOTE_GB=+process.env.REMOTE_GB||8;let lastRemote='',rt=0,lastZ=100000,lastDelay=0;
+/* Bandwidth guard: the wait between Upstash saves grows automatically with the size of your data so a whole month of saving stays under REMOTE_GB (default 8, the free plan allows 10). On a paid plan set REMOTE_GB higher (for example 150) to save more often. */
+const remoteDelay=()=>{const ms=Math.min(1800000,Math.max(REMOTE_MS,Math.ceil(2592000*lastZ/(REMOTE_GB*1e9))*1000));if(Math.abs(ms-lastDelay)>5000){lastDelay=ms;console.log('Upstash save every ~'+Math.round(ms/1000)+'s (saved data ~'+Math.round(lastZ/1024)+' KB)')}return ms};
+const unpack=v=>JSON.parse(typeof v==='string'&&v.startsWith('gz:')?zlib.gunzipSync(Buffer.from(v.slice(3),'base64')).toString():v);
+const remoteFlush=()=>{if(!RURL)return;const d=JSON.stringify(db);if(d===lastRemote)return;let z;try{z='gz:'+zlib.gzipSync(d).toString('base64')}catch(e){return console.log('compress failed',e.message)}
+ return rcmd(['SET','connectchain',z]).then(r=>{if(r&&r.error)console.log('remote save refused:',r.error);else{lastRemote=d;lastZ=z.length}}).catch(e=>console.log('remote save failed',e.message))};
+const flush=()=>{fs.writeFile(DB,JSON.stringify(db),()=>{})};
+let st=0;const save=()=>{if(!st)st=setTimeout(()=>{st=0;flush()},500);if(RURL&&!rt)rt=setTimeout(()=>{rt=0;remoteFlush()},remoteDelay())};
 process.on('unhandledRejection',e=>console.log('unhandled rejection:',e&&e.message));
-process.on('SIGTERM',()=>{flush();setTimeout(()=>process.exit(0),1500)});
+process.on('SIGTERM',()=>{flush();remoteFlush();setTimeout(()=>process.exit(0),2500)});
 const hash=(p,s)=>crypto.scryptSync(p,s,32).toString('hex');
 const mk=(n,p)=>{const salt=crypto.randomBytes(8).toString('hex');return{name:n,salt,hash:hash(p,salt),xp:0,bal:0,mult:1,color:'white',tag:'',owner:n===OWNER}};
 function ensureOwner(){const pw=process.env.OWNER_PASSWORD;if(!pw)return;if(!db.users[OWNER]){db.users[OWNER]=mk(OWNER,pw);db.users[OWNER].tag='OWNER'}else db.users[OWNER].hash=hash(pw,db.users[OWNER].salt);save()}
@@ -135,14 +142,34 @@ function pushFriends(names){for(const x of online.values())if(x.acct&&x.u&&names
 function makeFriends(a,b){for(const[u,o]of[[a,b],[b,a]]){u.friends=u.friends||[];if(!hasF(u,o.name))u.friends.push(o.name);u.fin=(u.fin||[]).filter(x=>lc(x)!=lc(o.name));u.fout=(u.fout||[]).filter(x=>lc(x)!=lc(o.name))}}
 const evLeft=u=>u.lev?Math.max(0,u.lev.limit-(u.evUsed&&u.evUsed.d===ymd()?u.evUsed.n:0)):0;
 const liveStatus=c=>({t:'liveev',on:!!c.u.lev,limit:c.u.lev?c.u.lev.limit:0,left:evLeft(c.u)});
-let evt=null,evtCool=0;const evPend=new Map();const EV_START=4000,EV_DUR=15000,EV_COST=10000,BH_START=6800,BH_SPAN=3500,ST_START=1500,ST_SPAN=20500,TK_START=10600,TK_SPAN=27000;
-function startEvent(by,kind,how){const bh=kind==='blackhole',st=kind==='stampede',tk=kind==='turkey',startIn=bh?BH_START:st?ST_START:tk?TK_START:EV_START,span=bh?BH_SPAN:st?ST_SPAN:tk?TK_SPAN:EV_DUR,coins=[];let t=0,id=0;
- while(t<span){const big=Math.random()<(st?0.4:tk?0.22:0.08);coins.push({id:id++,t:Math.round(t),big,x:5+Math.random()*88,y:st?18+Math.random()*72:14+Math.random()*78,life:st?3000:tk?3200:bh?(big?6500:7500):(big?2800:3500)});t+=st?190+Math.random()*100:tk?230+Math.random()*120:(bh?50:170)+Math.random()*(bh?40:90)}
+let evt=null,evtCool=0;const evPend=new Map();const EV_START=4000,EV_DUR=15000,EV_COST=10000,BH_START=6800,BH_SPAN=3500,ST_START=1500,ST_SPAN=20500,TK_START=10600,TK_SPAN=27000,DS_START=1500,DS_SPAN=40000,DS_CODE_P=Math.min(1,+process.env.DISCO_CODE_P||0.02);
+/* ---- Disco Party: Code Coins (each one makes a one-use redeem code for a random limited color; holiday colors are never given) ---- */
+const DISCO_HOL=new Set(['l_christmascane','l_hanukkah','l_drippingholiday',THX_ID]),HOLRX=/christmas|xmas|hanukkah|holiday|harvest|thanksgiving|halloween|easter|valentine|new ?year|diwali|kwanzaa|patrick|independence/i;
+const discoPool=()=>Object.values(db.limcolors||{}).filter(d=>d&&d.id&&!DISCO_HOL.has(d.id)&&!HOLRX.test(d.name||'')).map(d=>d.id);
+const CC_ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const coinMsg=()=>({t:'coincodes',total:(db.coinlog||[]).length,list:(db.coinlog||[]).slice(-300).reverse().map(l=>{const x=db.codes[String(l.code).toLowerCase()];return{code:l.code,name:l.name,dn:dn(db.users[l.name]||{name:l.name}),color:(db.limcolors[l.color]||{}).name||'(deleted color)',at:l.at,redeemed:!!(x&&x.used.length),rat:(x&&x.log&&x.log[0]&&x.log[0].at)||0}})});
+const pushCoinLog=()=>{for(const x of online.values())if(x.u&&x.u.owner&&x.acct)send(x,coinMsg())};
+function codeCoin(c,cn){
+ if(!c.acct)return flash(c,'Sign up for an account to collect Code Coins','warn');
+ if(c.u.owner)return flash(c,'The owner cannot collect Code Coins','warn');
+ if(cn.by)return send(c,{t:'codelate'});
+ const have=new Set(c.u.lim||[]);for(const l of db.coinlog||[])if(lc(l.name)===lc(c.u.name)){const x=db.codes[String(l.code).toLowerCase()];if(x&&!x.used.length)have.add(l.color)}
+ const pool=discoPool().filter(id=>!have.has(id));
+ if(!pool.length)return flash(c,'You already own (or are holding a code for) every color the Code Coins can give!','ok');
+ const col=pool[crypto.randomBytes(2).readUInt16BE()%pool.length];let code,tries=0;
+ do{code='DISCO-'+Array.from(crypto.randomBytes(8),b=>CC_ALPHA[b%CC_ALPHA.length]).join('')}while(hasCode(code.toLowerCase())&&++tries<20);
+ cn.by=c.u.name;const now=Date.now();
+ db.codes[code.toLowerCase()]={code,xp:0,max:1,used:[],log:[],by:'Disco Party',at:now,color:col,only:c.u.name,src:'disco'};
+ (db.coinlog=db.coinlog||[]).push({code,name:c.u.name,color:col,at:now});if(db.coinlog.length>1000)db.coinlog.shift();
+ qProg(c,'event');save();send(c,{t:'codecoin',code,color:db.limcolors[col].name,def:db.limcolors[col]});pushCoinLog()}
+function startEvent(by,kind,how){const bh=kind==='blackhole',st=kind==='stampede',tk=kind==='turkey',ds=kind==='disco',startIn=bh?BH_START:st?ST_START:tk?TK_START:ds?DS_START:EV_START,span=bh?BH_SPAN:st?ST_SPAN:tk?TK_SPAN:ds?DS_SPAN:EV_DUR,coins=[];let t=0,id=0;
+ if(ds){const elig=discoPool().length>0;let nc=0;while(t<span){const code=elig&&nc<10&&Math.random()<DS_CODE_P,big=!code&&Math.random()<0.13;if(code)nc++;coins.push({id:id++,t:Math.round(t),big,code,x:5+Math.random()*88,y:14+Math.random()*78,life:code?Math.min(4500,DS_SPAN+3000-Math.round(t)):big?2600:3000});t+=85+Math.random()*60}}
+ else while(t<span){const big=Math.random()<(st?0.4:tk?0.22:0.08);coins.push({id:id++,t:Math.round(t),big,x:5+Math.random()*88,y:st?18+Math.random()*72:14+Math.random()*78,life:st?3000:tk?3200:bh?(big?6500:7500):(big?2800:3500)});t+=st?190+Math.random()*100:tk?230+Math.random()*120:(bh?50:170)+Math.random()*(bh?40:90)}
  if(tk){for(let i=0;i<8;i++)coins.push({id:id++,t:Math.round(Math.max(400,(i+.5)*span/8+(Math.random()-.5)*1800)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:3000});for(let i=0;i<5;i++)coins.push({id:id++,t:Math.round(1500+(i+Math.random())*(span-3000)/5),big:true,mega:true,x:10+Math.random()*75,y:18+Math.random()*60,life:3400})}
  if(st)for(let i=0;i<6;i++)coins.push({id:id++,t:Math.round(Math.max(600,(i+.5)*span/6+(Math.random()-.5)*1400)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:2800});
- let nb=coins.filter(c=>c.big).length;while(nb<(st?24:tk?0:4)){const c=coins[Math.random()*coins.length|0];if(!c.big){c.big=true;c.life=bh?6500:st?3000:2800;nb++}}
- const e=evt={id:Date.now(),coinsAt:Date.now()+startIn,coins:new Map(coins.map(c=>[c.id,c])),claims:{}};const total=startIn+span+(bh?7500:st?3000:tk?3400:3500)+1000;evtCool=Date.now()+total+60000;
- const msg={t:'tevent',kind:bh?'blackhole':st?'stampede':tk?'turkey':'token',by:dn(by),how:how==='bought'?'bought':'spawned',id:e.id,startIn,coins};for(const x of online.values())send(x,msg);
+ let nb=coins.filter(c=>c.big).length;while(nb<(st?24:tk||ds?0:4)){const c=coins[Math.random()*coins.length|0];if(!c.big){c.big=true;c.life=bh?6500:st?3000:2800;nb++}}
+ const e=evt={id:Date.now(),coinsAt:Date.now()+startIn,coins:new Map(coins.map(c=>[c.id,c])),claims:{}};const total=startIn+span+(bh?7500:st?3000:tk?3400:ds?4600:3500)+1000;evtCool=Date.now()+total+60000;
+ const msg={t:'tevent',kind:bh?'blackhole':st?'stampede':tk?'turkey':ds?'disco':'token',by:dn(by),how:how==='bought'?'bought':'spawned',id:e.id,startIn,coins};for(const x of online.values())send(x,msg);
  setTimeout(()=>{if(evt===e)evt=null},total)}
 const RCATS=['player','name','chat','bug','other'];
 const reportList=c=>db.reports.slice(-100).filter(r=>c.u.owner||!r.tmod).map(r=>({id:r.id,by:r.by,byDn:r.byDn,target:r.target,tdn:r.tdn,cat:r.cat,text:r.text,ctx:r.ctx,at:r.at,status:r.status}));
@@ -314,7 +341,7 @@ const CODE_MAXXP=1000,hasCode=k=>Object.prototype.hasOwnProperty.call(db.codes,k
 const canCode=c=>c.u&&c.acct&&(c.u.owner||c.u.codes);
 const codeLeft=u=>u.codes?Math.max(0,(u.codeLimit||0)-(u.codeUsed&&u.codeUsed.d===ymd()?u.codeUsed.n:0)):0;
 const codeWho=x=>x.used.slice(0,200).map(n=>({name:n,dn:dn(db.users[n]||{name:n}),at:((x.log||[]).find(l=>l.n===n)||{}).at||0}));
-const codesMsg=c=>({t:'codes',owner:!!c.u.owner,limit:c.u.owner?0:(c.u.codeLimit||0),left:c.u.owner?0:codeLeft(c.u),list:Object.values(db.codes).filter(x=>c.u.owner||x.by===c.u.name).sort((a,b)=>b.at-a.at).slice(0,100).map(x=>({code:x.code,color:x.color&&hasLim(x.color)?db.limcolors[x.color].name:'',xp:x.xp,max:x.max,used:x.used.length,by:x.by,...(c.u.owner?{who:codeWho(x)}:{})}))});
+const codesMsg=c=>({t:'codes',owner:!!c.u.owner,limit:c.u.owner?0:(c.u.codeLimit||0),left:c.u.owner?0:codeLeft(c.u),list:Object.values(db.codes).filter(x=>x.src!=='disco'&&(c.u.owner||x.by===c.u.name)).sort((a,b)=>b.at-a.at).slice(0,100).map(x=>({code:x.code,color:x.color&&hasLim(x.color)?db.limcolors[x.color].name:'',xp:x.xp,max:x.max,used:x.used.length,by:x.by,...(c.u.owner?{who:codeWho(x)}:{})}))});
 const pushCodes=()=>{for(const x of online.values())if(canCode(x))send(x,codesMsg(x))};
 const handlers={
  guest(c,m){const n=String(m.name||'');if(blocked(c,n))return;if(!okName(n))return flash(c,'Name: 3-16 letters/numbers/_','bad');
@@ -343,6 +370,8 @@ const handlers={
  submit(c,m){submit(c,m.word)},
  forfeit(c){if(!c.bt)return send(c,{t:'nobattle'});c.bt.why='forfeit';end(c,false)},
  codeslist(c){if(canCode(c))send(c,codesMsg(c))},
+ coincodes(c){if(c.u?.owner&&c.acct)send(c,coinMsg())},
+ coinmine(c){if(!c.acct)return;send(c,{t:'coinmine',list:(db.coinlog||[]).filter(l=>lc(l.name)===lc(c.u.name)).slice(-20).reverse().map(l=>{const x=db.codes[String(l.code).toLowerCase()];return x&&!x.used.length?{code:l.code,color:(db.limcolors[l.color]||{}).name||'?'}:null}).filter(Boolean)})},
  codemake(c,m){if(!canCode(c))return;const own=c.u.owner,raw=String(m.code||'').trim();
   if(!/^[A-Za-z0-9_-]{3,20}$/.test(raw)||raw.toLowerCase()==='__proto__')return flash(c,'Code: 3-20 letters, numbers, _ or -','bad');
   const max=Math.floor(+m.max),xp=Math.floor(+m.xp);
@@ -361,6 +390,7 @@ const handlers={
   const now=Date.now();if(c.rlock>now)return flash(c,'Too many wrong tries. Wait a minute.','warn');if(now-(c.lastRedeem||0)<1000)return;c.lastRedeem=now;
   const k=String(m.code||'').trim().toLowerCase(),x=hasCode(k)?db.codes[k]:null;
   if(!x){c.rfail=(c.rfail||0)+1;if(c.rfail>=8){c.rlock=now+6e4;c.rfail=0}return flash(c,'Invalid Code','bad')}
+  if(x.only&&lc(x.only)!==lc(c.u.name))return flash(c,'That code belongs to someone else','bad');
   if(!c.u.owner&&x.by&&lc(x.by)==lc(c.u.name))return flash(c,"You can't redeem your own code",'bad');
   if(x.used.length>=x.max)return flash(c,'Code is expired','bad');
   if(x.used.some(n=>lc(n)==lc(c.u.name)))return flash(c,'You already redeemed this code','warn');
@@ -528,7 +558,7 @@ const handlers={
  setliveev(c,m){if(!c.u?.owner||!c.acct)return;const u=fuser(m.to);if(!u||u.owner)return flash(c,'Only regular accounts can get live events','bad');
   if(m.on)u.lev={limit:Math.max(1,Math.min(50,Math.floor(+m.limit)||3))};else delete u.lev;save();
   const o=find(u.name);if(o&&o.acct){send(o,{t:'me',me:me(o)});send(o,liveStatus(o))}lobby();flash(c,m.on?'Live events granted ('+u.lev.limit+' per day)':'Live events revoked','ok')},
- spawnevent(c,m){if(!c.u||!c.acct)return;const kind=m.kind==='blackhole'?'blackhole':m.kind==='stampede'?'stampede':m.kind==='turkey'?'turkey':'token';
+ spawnevent(c,m){if(!c.u||!c.acct)return;const kind=m.kind==='blackhole'?'blackhole':m.kind==='stampede'?'stampede':m.kind==='turkey'?'turkey':m.kind==='disco'?'disco':'token';
   if(c.u.owner){if(evt)return flash(c,'An event is already running','warn');return startEvent(c.u,kind)}
   if(!c.u.lev)return;if(evLeft(c.u)<=0)return flash(c,'You used all '+c.u.lev.limit+' of your events today','warn');if(evt)return flash(c,'An event is already running. Try again in a moment.','warn');
   if(kind==='turkey'){const k=lc(c.u.name),now=Date.now(),p=evPend.get(k);if(p&&now-p.at<30000)return flash(c,'Request already sent. Wait for the owner to answer.','warn');
@@ -565,7 +595,7 @@ const handlers={
   return flash(c,'Use your extra life during a game (1v1 battle or Multiplayer)','warn')},
  coin(c,m){const e=evt;if(!e||m.ev!==e.id)return;const cn=e.coins.get(m.id|0);if(!cn)return;const now=Date.now()-e.coinsAt;if(now<cn.t-1500||now>cn.t+cn.life+2500)return;
   const k=lc(c.u.name)+(c.acct?'':'#g'),set=e.claims[k]=e.claims[k]||new Set();if(set.has(cn.id)||Date.now()-(c.lastCoin||0)<60)return;c.lastCoin=Date.now();set.add(cn.id);
-  const xp=cn.mega?500:cn.inv?300:cn.big?100:10;addXp(c,xp);qProg(c,'event');send(c,{t:'coinok',id:cn.id,xp,big:cn.big||!!cn.inv,mega:!!cn.mega})},
+  if(cn.code)return codeCoin(c,cn);const xp=cn.mega?500:cn.inv?300:cn.big?100:10;addXp(c,xp);qProg(c,'event');send(c,{t:'coinok',id:cn.id,xp,big:cn.big||!!cn.inv,mega:!!cn.mega})},
  findacct(c,m){if(!c.u?.owner||!c.acct)return;const q=lc(String(m.q||'').trim()).slice(0,20);if(!q)return;
   send(c,{t:'acctfound',list:Object.values(db.users).filter(u=>!u.owner&&(lc(u.name).includes(q)||lc(u.display||'').includes(q))).slice(0,8).map(u=>({name:u.name,dn:dn(u),xp:u.xp||0,online:!!find(u.name)}))})},
  resetpw(c,m){if(!c.u?.owner||!c.acct)return;const u=fuser(m.to);if(!u||u.owner)return flash(c,'Only regular accounts can be reset','bad');
@@ -695,6 +725,6 @@ new WebSocketServer({server:srv,verifyClient:(i,cb)=>hostOk(i.req,true)?cb(true)
  isProxy(ip).then(v=>{if(v&&!ownerIp(ip)&&!ownerIp(String(ip).replace(/^::ffff:/,''))){c.px=true;send(c,{t:'banned',proxy:true});setTimeout(()=>ws.close(),300)}});
  ws.on('message',d=>{{const n=Date.now();if(n-(c.fw||0)>1000){c.fw=n;c.fc=0}if(++c.fc>40){if(c.fc>200){send(c,{t:'banned'});return ws.close()}return}}if(d.length>500000)return;let m;try{m=JSON.parse(d)}catch{return}if(c.px)return;if((m.t==='guest'||m.t==='signup'||m.t==='login'||m.t==='resume')&&!pbOk(c.ip,m.pt)&&!ownerIp(cleanIp(c.ip))){send(c,{t:'badpage'});return}if(m.t!=='guest'&&m.t!=='signup'&&m.t!=='login'&&m.t!=='resume'&&!c.u)return;if(typeof m.dev==='string'&&DEVRE.test(m.dev))c.dev=m.dev;if((m.t==='guest'||m.t==='signup'||m.t==='login'||m.t==='resume')&&devGate(c,m.name||db.tokens[m.tk]))return;handlers[m.t]?.(c,m)});
  ws.on('close',()=>{if(c.u)logout(c)})});
-(async()=>{if(RURL){try{const r=await rcmd(['GET','connectchain']);if(r.result)db=JSON.parse(r.result);console.log('Loaded saved data from Upstash')}catch(e){console.log('Upstash load failed, exiting so saved data is not overwritten:',e.message);process.exit(1)}}
+(async()=>{if(RURL){try{const r=await rcmd(['GET','connectchain']);if(r.error)throw new Error(r.error);if(r.result){db=unpack(r.result);lastZ=r.result.startsWith('gz:')?r.result.length:Math.round(r.result.length*.42)}console.log('Loaded saved data from Upstash')}catch(e){console.log('Upstash load failed, exiting so saved data is not overwritten:',e.message);process.exit(1)}}
  db.users=db.users||{};db.facts=db.facts||{};if(!db.pbs){db.pbs=crypto.randomBytes(24).toString('hex');save()}db.tokens=db.tokens||{};db.tags=db.tags||{};db.bans=db.bans||{};db.devbans=db.devbans||{};db.clans=db.clans||{};db.calendar=db.calendar||[];db.quests=db.quests||[];db.questSeq=db.questSeq||0;db.modreqs=db.modreqs||[];db.ideas=db.ideas||[];db.rooms=db.rooms||{};db.reports=db.reports||[];db.codes=db.codes||{};db.limcolors=db.limcolors||{};db.raffles=db.raffles||[];db.ownerTag=db.ownerTag||{c1:'#ff0080',c2:'#00d4ff'};
  limSeed();Object.values(db.users).forEach(fixColor);db.raffles.forEach(r=>{if(!r.done)schedR(r)});ensureOwner();srv.listen(PORT,()=>console.log('ConnectChain on '+PORT))})();
