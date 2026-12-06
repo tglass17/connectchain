@@ -142,7 +142,7 @@ function pushFriends(names){for(const x of online.values())if(x.acct&&x.u&&names
 function makeFriends(a,b){for(const[u,o]of[[a,b],[b,a]]){u.friends=u.friends||[];if(!hasF(u,o.name))u.friends.push(o.name);u.fin=(u.fin||[]).filter(x=>lc(x)!=lc(o.name));u.fout=(u.fout||[]).filter(x=>lc(x)!=lc(o.name))}}
 const evLeft=u=>u.lev?Math.max(0,u.lev.limit-(u.evUsed&&u.evUsed.d===ymd()?u.evUsed.n:0)):0;
 const liveStatus=c=>({t:'liveev',on:!!c.u.lev,limit:c.u.lev?c.u.lev.limit:0,left:evLeft(c.u)});
-let evt=null,evtCool=0;const evPend=new Map();const EV_START=4000,EV_DUR=15000,EV_COST=10000,BH_START=6800,BH_SPAN=3500,ST_START=1500,ST_SPAN=20500,TK_START=10600,TK_SPAN=27000,DS_START=1500,DS_SPAN=40000,DS_CODE_P=Math.min(1,+process.env.DISCO_CODE_P||0.02);
+let evt=null,evtCool=0;const evPend=new Map();const EV_START=4000,EV_DUR=15000,EV_COST=10000,BH_START=6800,BH_SPAN=3500,ST_START=1500,ST_SPAN=20500,TK_START=10600,TK_SPAN=27000,DS_START=1500,DS_SPAN=35500,DS_CODE_P=Math.min(1,+process.env.DISCO_CODE_P||0.02);
 /* ---- Disco Party: Code Coins (each one makes a one-use redeem code for a random limited color; holiday colors are never given) ---- */
 const DISCO_HOL=new Set(['l_christmascane','l_hanukkah','l_drippingholiday',THX_ID]),HOLRX=/christmas|xmas|hanukkah|holiday|harvest|thanksgiving|halloween|easter|valentine|new ?year|diwali|kwanzaa|patrick|independence/i;
 const discoPool=()=>Object.values(db.limcolors||{}).filter(d=>d&&d.id&&!DISCO_HOL.has(d.id)&&!HOLRX.test(d.name||'')).map(d=>d.id);
