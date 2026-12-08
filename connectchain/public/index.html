@@ -183,6 +183,8 @@ html.tkbrown{transition:filter 1.2s;filter:sepia(1) saturate(1.8) hue-rotate(-12
 #factmod{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;padding:16px}
 #factmod .fm{max-width:520px;width:100%;background:#000;color:#fff;border:2px solid #7c3aed;border-radius:20px;padding:24px;box-shadow:0 0 40px rgba(124,58,237,.7);animation:cpop .3s ease-out}
 #factmod .fm h3{margin:0 0 10px;color:#67e8f9;font-size:26px}#factmod .fm p{font-size:22px;line-height:1.45;margin:0 0 16px;word-break:break-word}
+@keyframes pulse{50%{filter:brightness(1.35)}}
+@keyframes mgpop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 </style></head><body>
 <header><b>ConnectChain</b>
 <div id="out"><input id="gname" placeholder="type username here" maxlength="16" autocomplete="off"><button class="go" onclick="guest()">Enter</button>
@@ -200,7 +202,7 @@ html.tkbrown{transition:filter 1.2s;filter:sepia(1) saturate(1.8) hue-rotate(-12
 <div id="arena" style="display:none"><div id="vs"></div><div id="alife"></div><div id="hklf"></div><div id="chain"></div><div id="turn"></div>
 <input id="word" placeholder="type your word..." autocomplete="off" disabled><br><button class="go" onclick="sub()">Go</button> <button class="no" onclick="forfeit()">Forfeit</button> <button id="back" style="display:none" onclick="back()">Back to lobby</button>
 <div id="oppbox">Opponent typing: <span id="opp"></span></div></div></div></div>
-<div><div class="panel" id="endp"><button class="go" onclick="endStart()" style="width:100%">♾️ Endless Mode</button><small>Play against a bot, then press Stop to collect your XP.</small><button id="rfb" class="go" onclick="event.stopPropagation();openRaffle()" style="width:100%;margin-top:16px;background:#facc15;color:#000">🎟️ Raffle</button><small>Enter raffles to win prizes.</small><button class="go" onclick="partyOpen()" style="width:100%;margin-top:16px">🎉 Multiplayer Mode</button><small>Play with up to 6 players.</small><div id="hkw" style="display:none"><div id="hkban"></div><button id="hkb" onclick="event.stopPropagation();hkOpen()"><img src="/Untitled%20design%20(13).png" alt=""><span class="hkt"><span id="hkbt">HANUKKAH EVENT</span><span class="hkc" id="hkcd"></span></span></button><small id="hksm"></small></div></div>
+<div><div class="panel" id="endp"><button class="go" onclick="endStart()" style="width:100%">♾️ Endless Mode</button><small>Play against a bot, then press Stop to collect your XP.</small><button id="rfb" class="go" onclick="event.stopPropagation();openRaffle()" style="width:100%;margin-top:16px;background:#facc15;color:#000">🎟️ Raffle</button><small>Enter raffles to win prizes.</small><button class="go" onclick="partyOpen()" style="width:100%;margin-top:16px">🎉 Multiplayer Mode</button><small>Play with up to 6 players.</small><button id="mgb" onclick="openMg()" style="width:100%;margin-top:8px;background:linear-gradient(#3b8cff,#1d5fd6);color:#fff;border:2px solid #0f3f96">Live Minigames</button><div id="hkw" style="display:none"><div id="hkban"></div><button id="hkb" onclick="event.stopPropagation();hkOpen()"><img src="/Untitled%20design%20(13).png" alt=""><span class="hkt"><span id="hkbt">HANUKKAH EVENT</span><span class="hkc" id="hkcd"></span></span></button><small id="hksm"></small></div></div>
 <div class="panel"><h2 style="margin-top:0">Online</h2><div id="list">Nobody yet…</div></div>
 <div class="panel" id="shopb" style="display:none"><button class="go" onclick="event.stopPropagation();openShop()" style="width:100%">🛍️ Item Shop</button><small>Nameplates, XP multipliers, limited colors &amp; themes.</small></div>
 <div class="panel" id="lbp" style="display:none"><h2 style="margin-top:0">🏆 Leaderboard</h2><div style="display:flex;gap:6px;margin-bottom:6px"><input id="lbq" maxlength="16" size="1" placeholder="🔎 Search a player…" onkeydown="if(event.key=='Enter')lbSearch()" style="flex:1;min-width:0"><button onclick="lbSearch()">Search</button></div><div id="lbr"></div><div id="lbs" style="margin:4px 0"></div><div id="lbt"></div><div id="lbl" style="margin-top:8px"></div></div>
@@ -369,6 +371,50 @@ function renderPtg(){const p=pst,me=p.members.find(x=>x.name==you.name)||{},cur=
 function ptSub(){const w=$('pgw');if(!pst||pst.state!='playing'||w.disabled)return;const v=w.value.trim();if(!v)return;send({t:'psubmit',word:v});w.value='';send({t:'ptype',text:''})}
 $('pgw').oninput=e=>send({t:'ptype',text:e.target.value});$('pgw').onkeydown=e=>{if(e.key=='Enter')ptSub()};
 setInterval(()=>{if(partyOn&&pst&&pst.state=='playing'){const s=Math.max(0,Math.ceil((pEnd-Date.now())/1000)),t=$('pgt');t.textContent='⏱ '+s+'s';t.style.color=s<=10?'#dc2626':''}},250);
+/* ---- Live Minigames ---- */
+let mgS=null,mgOff=0,mgG=null,mgTick=0,mgOpen=false;
+const mgSrv=()=>Date.now()+mgOff;
+function mgBadge(){const b=$('mgb');if(!b)return;const l=mgS&&mgS.live;b.textContent='🎮 Live Minigames'+(l?' (LIVE)':'');b.style.animation=l?'pulse 1s infinite':''}
+function openMg(){if(!you)return toast('Log in or pick a username first','warn');showReqs=false;mgOpen=true;const mm=$('menu');mm.style.display='block';
+ const dsc={easy:'Mostly green. Red tokens appear slowly.',normal:'The default mix of green and red.',hard:'More red, and it respawns fast.',hardcore:'Mostly red and very quick!'};
+ mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><h3 style="margin:0 0 6px">🎮 Live Minigames</h3>`+(you.owner?`<details style="margin:8px 0"><summary style="cursor:pointer;font-size:20px"><b>➕ Create a minigame</b> <small>(only you can)</small></summary>
+<label><small>Minigame mode</small><select id="mgm" style="width:100%;margin:4px 0 8px"><option value="green">🟢 Green Tokens: click green, avoid red</option></select></label>
+<label><small>Difficulty</small><select id="mgd" onchange="$('mgdd').textContent=window.__mgdsc[this.value]" style="width:100%;margin:4px 0"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="hardcore">Hardcore</option></select></label><small id="mgdd">${dsc.normal}</small>
+<label style="display:block;margin-top:8px"><small>Minigame duration</small><div style="display:flex;gap:4px"><input id="mgn" type="number" min="1" value="60" style="width:55%;border:2px solid var(--t1)"><select id="mgu" style="width:45%"><option value="1">seconds</option><option value="60">minutes</option></select></div></label>
+<div style="margin-top:8px"><small>Winner's reward</small>${rwEditor()}</div>
+<button class="go" style="margin-top:8px;width:100%" onclick="mgMake()">🎮 Start minigame</button><small>Players get 15 seconds to join before it begins.</small></details>`:'')+`<div id="mgcard"></div><div id="mgh"></div>`;
+ window.__mgdsc=dsc;if(you.owner)rwFill('');send({t:'mgget'});mgRender()}
+function mgMake(){send({t:'mgcreate',mode:$('mgm').value,diff:$('mgd').value,secs:Math.round((+$('mgn').value||0)*(+$('mgu').value)),reward:rwRead()})}
+function mgRender(){const c=$('mgcard'),h=$('mgh');if(!c||!mgOpen)return;const L=mgS&&mgS.live,now=mgSrv();
+ if(!L)c.innerHTML='<p style="opacity:.75">No minigame is live right now.</p>';
+ else{const st=now<L.t0?`Starts in <b>${Math.ceil((L.t0-now)/1000)}s</b>`:`Ends in <b>${fmtMs(L.endsAt-now)}</b>`;
+  c.innerHTML=`<div style="border:3px solid #3b8cff;border-radius:14px;padding:10px;margin:8px 0;background:rgba(59,140,255,.1)"><b style="font-size:20px">🟢 ${L.modeName}</b> <span style="background:#1d5fd6;color:#fff;border-radius:8px;padding:1px 8px">${L.diffName}</span><div>Prize: <b>${L.rw}</b></div><div>${st} · ${L.n} playing</div>`+(you.owner?`<button class="no" style="margin-top:6px" onclick="send({t:'mgcancel'})">Cancel minigame</button>`:`<button class="go" style="margin-top:6px;width:100%" onclick="mgJoin()">${L.joined?'▶ Resume':'🎮 Join & Play'}</button>`)+`</div>`}
+ h.innerHTML=mgS&&mgS.hist&&mgS.hist.length?'<h4 style="margin:10px 0 4px">🏆 Recent winners</h4>'+mgS.hist.map(x=>`<div style="font-size:14px;padding:2px 0">${x.winner?`<b>${esc(x.winner)}</b> (${x.pts} pts)`:'<i>no winner</i>'} · ${x.modeName} ${x.diffName}${x.rw?' · '+esc(x.rw):''}</div>`).join(''):''}
+setInterval(()=>{if(mgOpen&&$('menu').style.display==='block'&&$('mgcard')&&mgS&&mgS.live)mgRender();else if(!($('menu').style.display==='block'))mgOpen=false},500);
+function mgJoin(){send({t:'mgjoin'})}
+function mgStop(){clearInterval(mgTick);mgTick=0;const l=$('mgl');if(l)l.remove();mgG=null}
+function mgBegin(m){mgOff=m.now-Date.now();mgStop();closeMenu();
+ const l=document.createElement('div');l.id='mgl';l.style.cssText='position:fixed;inset:0;z-index:170;background:radial-gradient(#10213f,#050a16);overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none';
+ l.innerHTML=`<div id="mgh2" style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:8px 12px;color:#fff;font-weight:800;z-index:2;background:rgba(0,0,0,.45)"><span>${m.modeName} · ${m.diffName}</span><span id="mgtm">--</span><span>Points: <b id="mgpt" style="font-size:24px">${m.pts}</b></span><button class="no" onclick="mgLeave()">Leave</button></div><div id="mgcd" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:900;color:#fff;pointer-events:none;z-index:3"></div>`;
+ document.body.appendChild(l);
+ mgG={id:m.id,t0:m.t0,endsAt:m.endsAt,life:m.life,sz:m.sz,toks:m.toks,done:new Set(m.done),els:new Map(),pts:m.pts};
+ mgTick=setInterval(mgLoop,40);mgLoop()}
+function mgLeave(){mgStop()}
+function mgLoop(){const g=mgG;if(!g)return;const now=mgSrv(),el=now-g.t0,l=$('mgl');if(!l)return;
+ const cd=$('mgcd');if(el<0){cd.textContent=Math.ceil(-el/1000)}else cd.textContent=el<700?'GO!':'';
+ $('mgtm').textContent=el<0?'Get ready':fmtMs(g.endsAt-now);
+ if(el>=0&&now<g.endsAt){for(let i=0;i<g.toks.length;i++){const k=g.toks[i];if(k[0]>el)break;if(el>k[0]+g.life||g.done.has(i)||g.els.has(i))continue;mgSpawn(i,k)}}
+ for(const[i,d]of g.els){const k=g.toks[i];if(el>k[0]+g.life||now>=g.endsAt){d.remove();g.els.delete(i)}}}
+function mgSpawn(i,k){const g=mgG,d=document.createElement('div'),s=Math.min(g.sz,innerWidth*.28),red=k[3];
+ d.style.cssText=`position:absolute;left:calc(${k[1]}% - ${s*k[1]/100}px);top:calc(${k[2]}% - ${s*k[2]/100}px);width:${s}px;height:${s}px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:${s*.5}px;font-weight:900;color:#fff;z-index:1;background:radial-gradient(circle at 35% 30%,${red?'#ff8a8a,#e11d1d 55%,#7a0a0a':'#9dffa8,#18c93a 55%,#0a6b1b'});border:4px solid ${red?'#ffd0d0':'#d6ffdb'};box-shadow:0 0 22px ${red?'#ff2a2a':'#2aff55'};animation:mgpop .18s ease-out`;
+ d.textContent=red?'−':'+';const hit=e=>{e.preventDefault();if(!mgG||mgG.done.has(i))return;mgG.done.add(i);mgG.els.delete(i);d.remove();send({t:'mgclick',id:i});mgFloat(e.clientX,e.clientY,red)};
+ d.addEventListener('pointerdown',hit);$('mgl').appendChild(d);g.els.set(i,d)}
+function mgFloat(x,y,red){const f=document.createElement('div');f.textContent=red?'−1':'+1';f.style.cssText=`position:fixed;left:${x}px;top:${y}px;z-index:175;font-weight:900;font-size:34px;color:${red?'#ff5a5a':'#5aff7a'};pointer-events:none;text-shadow:0 2px 6px #000;transition:all .7s ease-out`;document.body.appendChild(f);requestAnimationFrame(()=>{f.style.transform='translateY(-70px)';f.style.opacity='0'});setTimeout(()=>f.remove(),750)}
+function mgWinner(m){mgStop();mgOpen=false;const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:180;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:16px';
+ const body=m.cancel?'<h2>Minigame cancelled</h2>':`<div style="font-size:26px">${m.modeName} · ${m.diffName}</div><div id="mgw" style="font-size:36px;font-weight:900;margin:14px 0;min-height:90px">And the winner is…</div><div id="mgx" style="opacity:0;transition:opacity .6s"></div>`;
+ o.innerHTML=`<div style="max-width:420px;width:100%;background:#13264a;border:3px solid #3b8cff;border-radius:18px;padding:18px">${body}<button class="go" style="margin-top:12px" onclick="this.closest('div[style*=fixed]').remove()">Close</button></div>`;document.body.appendChild(o);
+ if(m.cancel)return;setTimeout(()=>{const w=m.winner;$('mgw')&&($('mgw').innerHTML=w?`🏆 ${esc(w.dn)}<br><small>${w.pts} points</small>`:'Nobody scored this time');if(w)try{confetti&&confetti()}catch(e){}
+  const x=$('mgx');if(x){x.innerHTML=(m.rw&&w?`<div>Prize: <b>${esc(m.rw)}</b></div>`:'')+m.top.map((r,i)=>`<div style="font-size:18px">${i+1}. ${esc(r.dn)}: ${r.pts}</div>`).join('')+(m.yours?`<div style="margin-top:8px;color:#9dffa8">You: ${m.yours.pts} pts (rank ${m.yours.rank} of ${m.n})</div>`:'');x.style.opacity=1}},3200)}
 function on(m){
  if(m.t=='me'){you=m.me;autoGuest=false;if(you.account)localStorage.removeItem('ccguest');else{localStorage.ccguest=you.name;localStorage.removeItem('cctk')}if(m.colors)colors=m.colors;$('out').style.display='none';$('shop').style.display='';$('shopb').style.display='';$('lbp').style.display='';themeSync();if($('shpb'))shopRender();lbAsk();envUpdate();send({t:'quests'});$('inb').style.display='';$('mnw').style.display='inline-block';$('lob').style.display='';$('thb').style.display='';$('calb').style.display='';$('colbox').style.display='inline-flex';$('frb').style.display=you.account?'':'none';$('clb').style.display=you.account?'':'none';inbUpdate();$('own').style.display=you.owner?'':'none';const pw=you.owner||you.mod||you.alpha;$('modp').style.display=pw?'':'none';$('pollp').style.display=pw?'':'none';$('blb').style.display=(you.owner||you.mod)?'':'none';$('rpts').style.display=(you.owner||you.mod)?'':'none';rptUpdate();$('lev').style.display=(you.lev&&!you.owner)?'':'none';$('cdb').style.display=(you.codes&&!you.owner)?'':'none';$('cmb').style.display=(you.account&&(you.cmk||you.owner))?'':'none';$('colbox').style.display='';
   $('me').innerHTML=nm(you)+` <span class="nm" data-n="${esc(you.name)}" title="Edit display name"><img class="pen" data-n="${esc(you.name)}" src="pixil-frame-0.png" alt="Edit" onerror="this.replaceWith(document.createTextNode('✏️'))"></span>`+` · ${xpOf(you)} XP · ${you.mult}x`;
@@ -451,6 +497,10 @@ function on(m){
  if(m.t=='shop'){shopD=m;shopRender()}
  if(m.t=='limdefs'){limDefs=m.defs;if($('shpb'))shopRender();buildCol();if($('rwcol'))rwFill();if($('lcl'))lcList()}
  if(m.t=='limmade'){rwFill(m.id);const n=$('rwnew');if(n)n.style.display='none'}
+ if(m.t=='mg'){mgS=m;mgOff=m.now-Date.now();mgBadge();mgRender()}
+ if(m.t=='mgstart')mgBegin(m);
+ if(m.t=='mgpts'&&mgG){mgG.pts=m.pts;const e=$('mgpt');if(e)e.textContent=m.pts}
+ if(m.t=='mgend')mgWinner(m);
  if(m.t=='raffles'){raffles=m.list.map(r=>({...r,end:Date.now()+r.ms}));rfBadge();renderRaffles()}
  if(m.t=='rafflewin')rfReveal(m)
  if(m.t=='nobattle'){live=false;myTurn=false;$('alife').innerHTML='';$('word').disabled=true;$('ov').style.display='none';back();toast('That match is no longer running','warn')}
