@@ -109,7 +109,7 @@ function inboxAdd(name,acct,item){const c=find(name);let u=null;if(c&&c.acct===a
  const inb=u.inbox=u.inbox||[];inb.push({id:Date.now()*1000+Math.floor(Math.random()*1000),read:false,at:Date.now(),...item});if(inb.length>50)inb.splice(0,inb.length-50);
  if(acct)save();if(c&&c.acct===acct)send(c,{t:'inbox',unread:inb.filter(x=>!x.read).length,new:item.text})}
 function note(r,text){inboxAdd(r.name,true,{kind:'modreq',text})}
-function onLogin(c){sendRaffles(c);const un=(c.u.inbox||[]).filter(x=>!x.read).length;if(un)send(c,{t:'inbox',unread:un,new:'📬 You have '+un+' new inbox message'+(un>1?'s':'')});if(canView(c))send(c,{t:'modreqs',list:reqList()});if(c.u.owner)send(c,{t:'ideas',list:ideaList()});if(c.acct){pushRooms([c.u.name]);pushFriends([c.u.name])}if(isMod(c))send(c,{t:'reports',list:reportList(c)});if(c.u.lev)send(c,liveStatus(c))}
+function onLogin(c){sendRaffles(c);send(c,mgMsg(c));const un=(c.u.inbox||[]).filter(x=>!x.read).length;if(un)send(c,{t:'inbox',unread:un,new:'📬 You have '+un+' new inbox message'+(un>1?'s':'')});if(canView(c))send(c,{t:'modreqs',list:reqList()});if(c.u.owner)send(c,{t:'ideas',list:ideaList()});if(c.acct){pushRooms([c.u.name]);pushFriends([c.u.name])}if(isMod(c))send(c,{t:'reports',list:reportList(c)});if(c.u.lev)send(c,liveStatus(c))}
 let poll=null,pollT,pollBc;
 const pkey=c=>c.u.name.toLowerCase();
 function pview(own){const counts=poll.opts.map(()=>0);Object.values(poll.votes).forEach(i=>counts[i]++);return{id:poll.id,q:poll.q,opts:poll.opts,counts,total:Object.keys(poll.votes).length,ms:Math.max(0,poll.endsAt-Date.now()),done:poll.done,by:poll.by,...(own&&poll.done?{endedBy:poll.endedBy||''}:{})}}
@@ -312,6 +312,21 @@ function giveReward(name,r){const k=acctName(name),u=k&&db.users[k];if(!u||u.own
  if(r.color&&hasLim(r.color)){u.lim=u.lim||[];if(!u.lim.includes(r.color))u.lim.push(r.color)}
  if(r.mult&&r.mult>u.mult)u.mult=r.mult;
  save();const c=find(u.name);if(c&&c.u===u)send(c,{t:'me',me:me(c)});return true}
+/* ---- Live Minigames (only the owner can create them) ---- */
+const MG_DIFF={easy:{name:'Easy',gi:600,ri:3400,life:2800,sz:150},normal:{name:'Normal',gi:650,ri:1000,life:2300,sz:140},hard:{name:'Hard',gi:800,ri:480,life:1800,sz:125},hardcore:{name:'Hardcore',gi:1250,ri:210,life:1500,sz:110}};
+const MG_MODES={green:{name:'Green Tokens'}},MG_READY=15000,MG_MIN=20,MG_MAX=600;
+let mg=null,mgTimer=0;
+const mgHist=()=>db.mghist=Array.isArray(db.mghist)?db.mghist:[];
+function mgGen(d,secs){const span=secs*1000,toks=[];for(const[red,iv]of[[0,d.gi],[1,d.ri]]){let t=300+Math.random()*iv;while(t<span-500){toks.push([Math.round(t),+(5+Math.random()*88).toFixed(1),+(14+Math.random()*72).toFixed(1),red]);t+=iv*(0.6+Math.random()*0.8)}}toks.sort((a,b)=>a[0]-b[0]);return toks}
+function mgMsg(c){const g=mg;return{t:'mg',now:Date.now(),owner:!!(c.u&&c.u.owner),hist:mgHist().slice(-10).reverse(),live:g?{id:g.id,modeName:MG_MODES[g.mode].name,diff:g.diff,diffName:MG_DIFF[g.diff].name,secs:g.secs,rw:rwText(g.rw),t0:g.t0,endsAt:g.endsAt,n:g.players.size,joined:!!(c.acct&&c.u&&g.players.has(c.u.name)),by:g.by}:null}}
+const mgPush=()=>{for(const x of online.values())send(x,mgMsg(x))};
+const mgStartMsg=(g,p)=>({t:'mgstart',now:Date.now(),id:g.id,modeName:MG_MODES[g.mode].name,diffName:MG_DIFF[g.diff].name,diff:g.diff,t0:g.t0,endsAt:g.endsAt,life:MG_DIFF[g.diff].life,sz:MG_DIFF[g.diff].sz,pts:p.pts,done:[...p.clicked],toks:g.toks});
+function mgEnd(cancel){const g=mg;if(!g)return;mg=null;clearTimeout(mgTimer);if(cancel)evtCool=Date.now()+2000;
+ const rank=[...g.players.entries()].map(([name,p])=>({name,pts:p.pts,at:p.at})).sort((a,b)=>b.pts-a.pts||a.at-b.at),top=rank[0],won=!cancel&&!!top&&top.pts>0,dnOf=n=>dn(db.users[n]||{name:n});
+ let rwTxt='';if(won){giveReward(top.name,g.rw);rwTxt=rwText(g.rw)}
+ if(!cancel){const h=mgHist();h.push({at:Date.now(),modeName:MG_MODES[g.mode].name,diffName:MG_DIFF[g.diff].name,secs:g.secs,n:g.players.size,winner:won?dnOf(top.name):'',pts:won?top.pts:0,rw:rwTxt});if(h.length>50)h.splice(0,h.length-50)}
+ save();const topList=rank.slice(0,5).map(r=>({dn:dnOf(r.name),pts:r.pts}));
+ for(const x of online.values()){const p=x.u&&g.players.get(x.u.name);send(x,{t:'mgend',cancel:!!cancel,winner:won?{dn:dnOf(top.name),pts:top.pts}:null,top:topList,n:g.players.size,rw:rwTxt,modeName:MG_MODES[g.mode].name,diffName:MG_DIFF[g.diff].name,yours:p?{pts:p.pts,rank:rank.findIndex(r=>r.name===x.u.name)+1}:null});send(x,mgMsg(x))}}
 // ---- Hanukkah event: 8 days, one wheel spin per day, prizes kept in u.hk ----
 const HK_START=Date.parse(process.env.HK_START||'2026-12-04T05:00:00Z'),HK_DAYS=8,HK_DAY=864e5,HK_END=HK_START+HK_DAYS*HK_DAY,HK_COL='l_hanukkah',HK_XP=2000;
 const HK_PRIZES=['xp','color','tok','scare','hole','life'],HK_W=[2500,300,1800,1800,1800,1800],HK_ITEMS=['tok','scare','hole','life'];
@@ -371,6 +386,23 @@ const handlers={
  submit(c,m){submit(c,m.word)},
  forfeit(c){if(!c.bt)return send(c,{t:'nobattle'});c.bt.why='forfeit';end(c,false)},
  codeslist(c){if(canCode(c))send(c,codesMsg(c))},
+ mgget(c){send(c,mgMsg(c))},
+ mgcreate(c,m){if(!c.u?.owner||!c.acct)return;
+  if(mg)return flash(c,'A minigame is already live','warn');
+  if(evt||Date.now()<evtCool)return flash(c,'A live event is running. Try again in a bit.','warn');
+  const mode=String(m.mode||''),diff=String(m.diff||'');if(!MG_MODES[mode]||!MG_DIFF[diff])return flash(c,'Pick a mode and a difficulty','bad');
+  const secs=Math.floor(+m.secs);if(!(secs>=MG_MIN&&secs<=MG_MAX))return flash(c,'Duration: '+MG_MIN+' seconds to '+MG_MAX/60+' minutes','bad');
+  const rw=rwNorm(m.reward);if(!rw)return flash(c,'Choose a prize (XP, a limited color or a multiplier)','bad');
+  const t0=Date.now()+MG_READY;mg={id:Date.now(),by:dn(c.u),mode,diff,secs,rw,t0,endsAt:t0+secs*1000,toks:mgGen(MG_DIFF[diff],secs),players:new Map()};
+  evtCool=Math.max(evtCool,mg.endsAt+5000);mgTimer=setTimeout(()=>mgEnd(false),MG_READY+secs*1000+600);mgPush();flash(c,'Minigame started!','ok');
+  for(const x of online.values())send(x,{t:'announce',text:'🎮 Live Minigame: '+MG_MODES[mode].name+' ('+MG_DIFF[diff].name+')! Prize: '+rwText(rw)+'. Tap Live Minigames to join!',from:dn(c.u)})},
+ mgcancel(c){if(!c.u?.owner||!c.acct||!mg)return;mgEnd(true)},
+ mgjoin(c){if(!c.acct)return flash(c,'Sign up for an account to play minigames','bad');if(c.u.owner)return flash(c,'The owner cannot play minigames','warn');
+  if(!mg||mg.endsAt-Date.now()<3000)return flash(c,'No minigame is live right now','warn');
+  let p=mg.players.get(c.u.name);if(!p){p={pts:0,clicked:new Set(),at:0,last:0};mg.players.set(c.u.name,p)}send(c,mgStartMsg(mg,p))},
+ mgclick(c,m){const g=mg;if(!g||!c.acct||c.u.owner)return;const p=g.players.get(c.u.name);if(!p)return;const now=Date.now(),el=now-g.t0;if(el<0||now>g.endsAt+400)return;if(now-p.last<40)return;
+  const id=m.id|0;if(id!==m.id||id<0||id>=g.toks.length||p.clicked.has(id))return;const k=g.toks[id],life=MG_DIFF[g.diff].life;if(el<k[0]-1200||el>k[0]+life+2500)return;
+  p.last=now;p.clicked.add(id);p.pts+=k[3]?-1:1;p.at=now;send(c,{t:'mgpts',pts:p.pts,id,r:k[3]})},
  coincodes(c){if(c.u?.owner&&c.acct)send(c,coinMsg())},
  coinmine(c){if(!c.acct)return;send(c,{t:'coinmine',list:(db.coinlog||[]).filter(l=>lc(l.name)===lc(c.u.name)).slice(-20).reverse().map(l=>{const x=db.codes[String(l.code).toLowerCase()];return x&&!x.used.length?{code:l.code,color:(db.limcolors[l.color]||{}).name||'?'}:null}).filter(Boolean)})},
  codemake(c,m){if(!canCode(c))return;const own=c.u.owner,raw=String(m.code||'').trim();
