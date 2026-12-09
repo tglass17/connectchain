@@ -250,7 +250,7 @@ const ptCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s;do{s='';for(l
 const ptList=()=>[...parties.values()].filter(p=>!p.priv&&p.state==='lobby'&&!p.done).map(p=>({id:p.id,host:pub(p.host.u),count:ptCount(p),max:p.max,mega:!!p.mega,name:p.name||'',rw:p.reward||null}));
 function ptSendList(){const l=ptList();for(const x of online.values())if(x.plob&&!x.party)send(x,{t:'plist',list:l})}
 function ptPush(p){const cur=p.state==='playing'?p.m[p.turn]:null;
- const o={t:'party',id:p.id,priv:p.priv,code:p.priv?p.code:'',host:p.host.u.name,max:p.max,mega:!!p.mega,mname:p.name||'',reward:p.reward||null,done:!!p.done,state:p.state,
+ const o={t:'party',id:p.id,priv:p.priv,code:p.priv?p.code:'',host:p.host.u.name,max:p.max,mega:!!p.mega,mname:p.name||'',reward:p.reward||null,done:!!p.done,state:p.state,plives:p.lives||PLIVES,
   members:p.m.map(x=>({...pub(x.u),lives:x.lives,out:!!x.out,left:!!x.left,spec:!!x.spec})),chain:p.chain,turn:cur?cur.u.name:'',
   ms:cur?Math.max(0,p.deadline-Date.now()):0,msg:p.msg||'',result:p.result||null};
  for(const x of p.m)if(!x.left)send(x.c,o)}
@@ -259,7 +259,7 @@ const ptNext=(p,i)=>{const n=p.m.length;for(let k=1;k<=n;k++){const j=(i+k)%n;if
 function ptTimer(p){clearTimeout(p.tm);const tok=++p.tok;p.deadline=Date.now()+PTURN;
  p.tm=setTimeout(()=>{if(p.state!=='playing'||p.tok!==tok)return;const cur=p.m[p.turn];if(cur)ptLose(p,cur,dn(cur.u)+' ran out of time!')},PTURN)}
 const PTXP={2:100,3:300,4:400,5:500};const ptWin=n=>n>=6?650:(PTXP[n]||100);
-function ptStartGame(p){p.n=p.m.filter(x=>!x.spec).length;p.state='playing';p.result=null;p.msg='';p.m.forEach(x=>{x.lives=PLIVES;x.out=!!x.spec;x.earn=0});p.chain=[startWord()];p.hist=[{k:'r',w:p.chain[0]}];{const al=p.m.map((x,i)=>i).filter(i=>!p.m[i].out);p.turn=al[Math.random()*al.length|0]}ptTimer(p);ptPush(p);ptSendList();lobby()}
+function ptStartGame(p){p.n=p.m.filter(x=>!x.spec).length;p.state='playing';p.result=null;p.msg='';p.m.forEach(x=>{x.lives=p.lives||PLIVES;x.out=!!x.spec;x.earn=0});p.chain=[startWord()];p.hist=[{k:'r',w:p.chain[0]}];{const al=p.m.map((x,i)=>i).filter(i=>!p.m[i].out);p.turn=al[Math.random()*al.length|0]}ptTimer(p);ptPush(p);ptSendList();lobby()}
 function ptFinish(p,w){clearTimeout(p.tm);p.tok++;p.state='lobby';let xp=0;
  let rw=null;
  if(w&&!w.left&&w.c.u&&!w.spec){qProg(w.c,'mpwin');if(p.reward){rw=p.reward;giveReward(w.u.name,rw)}else{xp=Math.round(ptWin(p.n||2)*w.u.mult);addXp(w.c,xp)}}
@@ -453,7 +453,7 @@ const handlers={
   if(c.pend){clearTimeout(c.pend.tm);send(c.pend.to,{t:'chalgone',from:c.u.name});c.pend=null}
   if(c.watch){c.watch.spec.delete(c);c.watch=null}
   c.plob=true;lobby();send(c,{t:'plist',list:ptList()});
-  const x={c,u:c.u,lives:PLIVES,out:true,left:false,spec:true},p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),code:ptCode(),priv:!!m.priv,state:'lobby',m:[x],host:x,chain:[],turn:0,tok:0,deadline:0,msg:'',result:null,tm:null,max,mega:true,name,reward:rw,done:false};
+  const x={c,u:c.u,lives:PLIVES,out:true,left:false,spec:true},p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),code:ptCode(),priv:!!m.priv,state:'lobby',m:[x],host:x,chain:[],turn:0,tok:0,deadline:0,msg:'',result:null,tm:null,max,mega:true,name,reward:rw,done:false,lives:Math.max(1,Math.min(10,Math.floor(+m.lives)||PLIVES))};
   c.party=p;parties.set(p.id,p);ptPush(p);ptSendList();lobby();
   if(!p.priv)for(const y of online.values())send(y,{t:'announce',text:'🏟️ MEGA LOBBY open ('+max+' players)! Winner gets '+rwText(rw)+'. Open Multiplayer Mode!',from:dn(c.u)})},
  raffles(c){sendRaffles(c)},
@@ -627,7 +627,7 @@ const handlers={
   if(k==='scare'){const t=target(m.to);if(!t||!t.c||t.c===c)return flash(c,'That player is not online','warn');if(t.u.owner)return flash(c,'You cannot jumpscare the owner','bad');
    if(Date.now()-(c.lastScare||0)<10000)return flash(c,'Wait a few seconds before another jumpscare','warn');c.lastScare=Date.now();done();const im=m.img;send(t.c,typeof im==='string'&&im.length<=400000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(im)?{t:'scare',img:im}:{t:'scare',free:1});return flash(c,'Jumpscare sent! 👻','ok')}
   const bt=c.bt;if(bt&&bt.live){const i=bt.p.indexOf(c);if(i<0||bt.lives[i]>=5)return flash(c,'You cannot use it right now','warn');bt.lives[i]++;done();push(bt);return flash(c,'❤️ Extra life used!','ok')}
-  const p=c.party;if(p&&p.state==='playing'){const x=p.m.find(y=>y.c===c);if(x&&!x.out&&!x.spec&&!x.left&&x.lives<PLIVES+2){x.lives++;done();ptPush(p);return flash(c,'❤️ Extra life used!','ok')}}
+  const p=c.party;if(p&&p.state==='playing'){const x=p.m.find(y=>y.c===c);if(x&&!x.out&&!x.spec&&!x.left&&x.lives<(p.lives||PLIVES)+2){x.lives++;done();ptPush(p);return flash(c,'❤️ Extra life used!','ok')}}
   return flash(c,'Use your extra life during a game (1v1 battle or Multiplayer)','warn')},
  coin(c,m){const e=evt;if(!e||m.ev!==e.id)return;const cn=e.coins.get(m.id|0);if(!cn)return;const now=Date.now()-e.coinsAt;if(now<cn.t-1500||now>cn.t+cn.life+2500)return;
   const k=lc(c.u.name)+(c.acct?'':'#g'),set=e.claims[k]=e.claims[k]||new Set();if(set.has(cn.id)||Date.now()-(c.lastCoin||0)<60)return;c.lastCoin=Date.now();set.add(cn.id);
