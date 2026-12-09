@@ -33,6 +33,7 @@ const dn=u=>u.display||u.name;
 const specState=bt=>({t:'spec',p:bt.p.map(c=>pub(c.u)),chain:bt.chain,lives:bt.lives,turn:bt.turn,live:bt.live});
 const me=c=>({...pub(c.u),bal:c.u.bal,mult:c.u.mult,account:!!c.acct,lim:c.u.lim||[],themes:c.u.owner?['rainbow']:(c.u.themes||[]),creq:(db.clans[c.u.creq]||{}).name||''});
 function lobby(){const l=[...online.values()].map(c=>({...pub(c.u),busy:!!c.bt,away:!!c.inact,endless:!!c.end,party:!!c.plob,acct:!!c.acct}));for(const c of online.values())send(c,{t:'lobby',list:l,ownerTag:db.ownerTag})}
+const takeXp=(c,n)=>{const u=c&&c.u;if(!u||u.owner||!(n>0))return 0;const t=Math.min(n,u.xp);u.xp-=t;u.bal=Math.max(0,u.bal-n);gain(u,-n);if(c.acct)save();try{send(c,{t:'me',me:me(c)})}catch(e){}return t};
 const addXp=(c,n)=>{if(!c.u.owner){c.u.xp+=n;c.u.bal+=n;gain(c.u,n)}if(c.acct)save();send(c,{t:'me',me:me(c)})};
 const flash=(c,text,kind)=>send(c,{t:'flash',text,kind});
 const fixColor=u=>{if(u&&!u.owner&&typeof u.color==='string'&&hasLim(u.color)&&!(u.lim||[]).includes(u.color))u.color='white'};
@@ -51,7 +52,7 @@ async function ai(a,b){const r=await fetch('https://api.anthropic.com/v1/message
 const STOPW=new Set('a an the and or but nor so yet if as to of in on at by for from with into onto up down out off over under it its is am are was were be been being do does did has have had will would can could shall should may might must not no yes i me my we us our you your he him his she her they them their this that these those there here what which who whom whose when where why how than then too very just also about after again all any because before both each few more most other some such only own same while until through during above below between against once am im ive id ill dont isnt arent wasnt cant wont ok oh uh um eh'.split(' '));
 const bad1=w=>{w=String(w||'').toLowerCase().trim();return w.length<3||STOPW.has(w)};
 async function rel(a,b){if(bad1(b)||bad1(a))return false;if(KEY){const k=a+'|'+b;if(aiCache.has(k))return aiCache.get(k);try{const v=await ai(a,b);aiCache.set(k,v);return v}catch(e){console.log('AI check failed, using word list',e.message)}}return relOld(a,b)}
-function start(a,b){const bt={p:[a,b],lives:[3,3],chain:[],turn:0,live:false,t0:Date.now(),hist:[],spec:new Set()};[a,b].forEach(x=>{if(x.watch){x.watch.spec.delete(x);x.watch=null}});a.bt=b.bt=bt;
+function start(a,b){const bt={p:[a,b],lives:[3,3],chain:[],turn:0,live:false,t0:Date.now(),hist:[],spec:new Set(),earn:[0,0]};[a,b].forEach(x=>{if(x.watch){x.watch.spec.delete(x);x.watch=null}});a.bt=b.bt=bt;
  bt.p.forEach((c,i)=>send(c,{t:'countdown',opp:pub(bt.p[1-i].u)}));lobby();
  setTimeout(()=>{if(a.bt===bt){bt.live=true;reset(bt,Math.round(Math.random()))}},4200)}
 function reset(bt,turn){bt.chain=[nextWord()];bt.turn=turn;bt.hist.push({k:'r',w:bt.chain[0]});push(bt)}
@@ -61,6 +62,7 @@ function idleWatch(bt){clearTimeout(bt.itm);clearTimeout(bt.iwarn);if(!bt.live)r
  bt.itm=setTimeout(()=>{if(cur.bt!==bt||bt.p[bt.turn]!==cur)return;bt.why='inactive';const o=bt.p[1-bt.p.indexOf(cur)];flash(cur,'You were kicked for being inactive.','bad');if(o)flash(o,dn(cur.u)+' was inactive and got kicked. You win!');end(cur,false)},BTIDLE)}
 function push(bt){idleWatch(bt);bt.p.forEach((c,i)=>send(c,{t:'battle',opp:pub(bt.p[1-i].u),chain:bt.chain,lives:bt.lives,you:i,turn:bt.turn}));bt.spec.forEach(s=>send(s,specState(bt)))}
 function end(c,won){const bt=c.bt;if(!bt)return;clearTimeout(bt.itm);clearTimeout(bt.iwarn);const i=bt.p.indexOf(c),o=bt.p[1-i];bt.p.forEach(x=>{x.bt=null});
+ if(!won&&c.u&&bt.earn&&bt.earn[i]>0){const t=takeXp(c,bt.earn[i]);if(t>0)flash(c,'You gave up, so the '+bt.earn[i]+' XP you earned in this game was removed.','bad')}
  const w=won?c:o;{const secs=Math.round((Date.now()-(bt.t0||Date.now()))/1000);for(const x of bt.p)if(x.u){const op=x===c?o:c;logGame(x.u,{k:'battle',res:x===w?'win':'loss',opp:op&&op.u?dn(op.u):'?',words:bt.chain.length,secs,xp:x===w&&!x.u.owner?Math.round(100*x.u.mult):0,why:bt.why||'',hist:bt.hist,names:bt.p.map(q=>q.u?dn(q.u):'?'),me:bt.p.indexOf(x)})}}bt.spec.forEach(s=>{s.watch=null;send(s,{t:'specover',winner:w.u?dn(w.u):'?'})});bt.spec.clear();if(w.u){addXp(w,Math.round(100*w.u.mult));qProg(w,'win');send(w,{t:'over',win:true});send(w===c?o:c,{t:'over',win:false})}lobby()}
 function strike(c){c.strikes=(c.strikes||0)+1;if(c.strikes>=3){bans[c.ip]=Date.now()+6e5;send(c,{t:'banned'});c.ws.close()}
  else flash(c,c.strikes==2?'⚠ FINAL WARNING: keep it up and you will be banned.':'⚠ Warning: that word is not allowed.','warn')}
@@ -69,7 +71,7 @@ async function submit(c,w){const bt=c.bt;if(!bt||!bt.live||bt.p[bt.turn]!==c||bt
  if(filter.check(w)){flash(c,'That word does not count.','bad');return strike(c)}
  bt.busy=true;const ok=!bt.chain.includes(w)&&await rel(bt.chain.at(-1),w);bt.busy=false;if(!c.bt)return;
  const i=bt.p.indexOf(c);
- if(ok){bt.hist.push({k:'w',w,by:i});bt.chain.push(w);bt.turn=1-i;addXp(c,Math.round(10*c.u.mult));push(bt);return}
+ if(ok){bt.hist.push({k:'w',w,by:i});bt.chain.push(w);bt.turn=1-i;{const a=Math.round(10*c.u.mult);addXp(c,a);if(!c.u.owner)bt.earn[i]+=a}push(bt);return}
  flash(c,'That is unrelated!','bad');bt.spec.forEach(s=>send(s,{t:'specmsg',text:dn(c.u)+' said "'+w+'" - unrelated!'}));bt.lives[i]--;bt.hist.push({k:'x',w,by:i,lives:bt.lives[i]});
  if(bt.lives[i]<=0)return end(bt.p[1-i],true);reset(bt,1-i)}
 const find=n=>online.get(String(n).toLowerCase());
@@ -256,7 +258,7 @@ const ptNext=(p,i)=>{const n=p.m.length;for(let k=1;k<=n;k++){const j=(i+k)%n;if
 function ptTimer(p){clearTimeout(p.tm);const tok=++p.tok;p.deadline=Date.now()+PTURN;
  p.tm=setTimeout(()=>{if(p.state!=='playing'||p.tok!==tok)return;const cur=p.m[p.turn];if(cur)ptLose(p,cur,dn(cur.u)+' ran out of time!')},PTURN)}
 const PTXP={2:100,3:300,4:400,5:500};const ptWin=n=>n>=6?650:(PTXP[n]||100);
-function ptStartGame(p){p.n=p.m.filter(x=>!x.spec).length;p.state='playing';p.result=null;p.msg='';p.m.forEach(x=>{x.lives=PLIVES;x.out=!!x.spec});p.chain=[startWord()];p.hist=[{k:'r',w:p.chain[0]}];{const al=p.m.map((x,i)=>i).filter(i=>!p.m[i].out);p.turn=al[Math.random()*al.length|0]}ptTimer(p);ptPush(p);ptSendList();lobby()}
+function ptStartGame(p){p.n=p.m.filter(x=>!x.spec).length;p.state='playing';p.result=null;p.msg='';p.m.forEach(x=>{x.lives=PLIVES;x.out=!!x.spec;x.earn=0});p.chain=[startWord()];p.hist=[{k:'r',w:p.chain[0]}];{const al=p.m.map((x,i)=>i).filter(i=>!p.m[i].out);p.turn=al[Math.random()*al.length|0]}ptTimer(p);ptPush(p);ptSendList();lobby()}
 function ptFinish(p,w){clearTimeout(p.tm);p.tok++;p.state='lobby';let xp=0;
  let rw=null;
  if(w&&!w.left&&w.c.u&&!w.spec){qProg(w.c,'mpwin');if(p.reward){rw=p.reward;giveReward(w.u.name,rw)}else{xp=Math.round(ptWin(p.n||2)*w.u.mult);addXp(w.c,xp)}}
@@ -271,7 +273,7 @@ function ptLose(p,cur,msg){cur.lives--;if(cur.lives<=0)cur.out=true;p.hist.push(
  const live=p.m.filter(x=>!x.out);if(live.length<=1)return ptFinish(p,live[0]||null);
  p.chain=[startWord()];p.hist.push({k:'r',w:p.chain[0]});p.turn=ptNext(p,p.turn);ptTimer(p);ptPush(p)}
 function ptLeave(c){const p=c.party;if(!p)return;c.party=null;const i=p.m.findIndex(x=>x.c===c);if(i<0)return;const x=p.m[i];
- if(p.state==='playing'){x.left=true;x.out=true;
+ if(p.state==='playing'){const was=!x.out&&!x.spec;x.left=true;x.out=true;if(was&&x.earn>0){const t=takeXp(x.c,x.earn);if(t>0)flash(x.c,'You left mid-game, so the '+x.earn+' XP you earned in it was removed.','bad');x.earn=0}
   if(!p.m.some(y=>!y.left))return ptDelete(p);
   if(p.host===x)p.host=p.m.find(y=>!y.left);
   const live=p.m.filter(y=>!y.out);
@@ -285,7 +287,7 @@ async function ptSubmit(c,w){const p=c.party;if(!p||p.state!=='playing')return;c
  if(filter.check(w)){flash(c,'That word does not count.','bad');return strike(c)}
  const tok=p.tok;cur.busy=true;let ok=false;try{ok=!p.chain.includes(w)&&await rel(p.chain.at(-1),w)}finally{cur.busy=false}
  if(p.state!=='playing'||p.tok!==tok||p.m[p.turn]!==cur||c.party!==p)return;
- if(ok){p.hist.push({k:'w',w,by:dn(cur.u)});p.chain.push(w);p.msg='';addXp(c,Math.round(10*c.u.mult));p.turn=ptNext(p,p.turn);ptTimer(p);return ptPush(p)}
+ if(ok){p.hist.push({k:'w',w,by:dn(cur.u)});p.chain.push(w);p.msg='';{const a=Math.round(10*c.u.mult);addXp(c,a);if(!c.u.owner)cur.earn=(cur.earn||0)+a}p.turn=ptNext(p,p.turn);ptTimer(p);return ptPush(p)}
  flash(c,'That is unrelated!','bad');ptLose(p,cur,dn(cur.u)+' said "'+w+'" - unrelated!')}
 // ===== Limited colors, rewards, Mega Lobby helpers, Raffles =====
 const LIMSEED=[
