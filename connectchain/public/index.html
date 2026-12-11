@@ -482,7 +482,7 @@ function on(m){
  if(m.t=='me'&&m.me&&hkFor!==m.me.name){hkFor=m.me.name;hk=null;hkLast='';send({t:'hkget'})}
  if(m.t=='hk'){hk=m;hkBtn();hkLifeUi();hkRender()}
  if(m.t=='hkspin')hkAnim(m.idx,m.prize);
- if(m.t=='banlist'){const mm=$('menu');mm.style.display='block';mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><h3 style="margin:0 0 10px">Ban list</h3>`+(m.list.length?m.list.map(b=>`<div class="row"><span>${esc(b.name)} <small>${b.until?'until '+new Date(b.until).toLocaleString():'forever'}${b.reason?' — '+esc(b.reason):''}</small></span><button onclick="send({t:'unban',name:'${esc(b.name)}'})">Unban</button></div>`).join(''):'Nobody is banned.')}
+ if(m.t=='banlist'){const mm=$('menu');mm.style.display='block';mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><h3 style="margin:0 0 10px">Ban list</h3>`+(m.list.length?m.list.map(b=>`<div class="row"><span>${esc(b.name)} <small>${b.until?'until '+new Date(b.until).toLocaleString():'forever'}${b.reason?' — '+esc(b.reason):''}</small><br><small style="opacity:.8">🔨 Banned by <b>${b.by?esc(b.by):'unknown (older ban)'}</b>${b.at?' on '+new Date(b.at).toLocaleString():''}</small></span><button onclick="send({t:'unban',name:'${esc(b.name)}'})">Unban</button></div>`).join(''):'Nobody is banned.')}
  if(m.t=='spec'){hideReq();$('welcome').style.display='none';$('arena').style.display='none';$('spectate').style.display='';specRender(m)}
  if(m.t=='spectype'){const e=$('styp'+m.who);if(e)e.textContent=m.text}
  if(m.t=='specmsg'){const f=$('sfeed');f.insertAdjacentHTML('afterbegin',`<div class="bad">${esc(m.text)}</div>`);while(f.children.length>3)f.lastChild.remove()}
