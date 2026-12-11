@@ -389,6 +389,9 @@ const handlers={
  submit(c,m){submit(c,m.word)},
  forfeit(c){if(!c.bt)return send(c,{t:'nobattle'});c.bt.why='forfeit';end(c,false)},
  codeslist(c){if(canCode(c))send(c,codesMsg(c))},
+ colorowners(c,m){const n=Date.now();if(n-(c.cowAt||0)<600)return;c.cowAt=n;const id=String(m.id||''),k=COLORS.find(x=>x[0]===id),isL=hasLim(id);if(!k&&!isL)return;
+  const all=[];for(const u of Object.values(db.users)){if(u.owner)continue;if(k?(u.xp||0)>=k[1]:(u.lim||[]).includes(id))all.push(u)}
+  all.sort((a,b)=>(b.xp||0)-(a.xp||0));send(c,{t:'cown',id,name:k?id:db.limcolors[id].name,n:all.length,list:all.slice(0,60).map(u=>({name:u.name,dn:u.display||u.name,color:u.color})),more:Math.max(0,all.length-60)})},
  colorindex(c){const n=Date.now();if(n-(c.cixAt||0)<1500)return;c.cixAt=n;const counts={};let total=0;for(const k of COLORS)counts[k[0]]=0;for(const id of Object.keys(db.limcolors))counts[id]=0;
   for(const u of Object.values(db.users)){if(u.owner)continue;total++;for(const k of COLORS)if((u.xp||0)>=k[1])counts[k[0]]++;for(const id of (u.lim||[]))if(id in counts)counts[id]++}
   send(c,{t:'cidx',counts,total})},
