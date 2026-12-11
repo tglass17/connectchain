@@ -389,6 +389,9 @@ const handlers={
  submit(c,m){submit(c,m.word)},
  forfeit(c){if(!c.bt)return send(c,{t:'nobattle'});c.bt.why='forfeit';end(c,false)},
  codeslist(c){if(canCode(c))send(c,codesMsg(c))},
+ colorindex(c){const n=Date.now();if(n-(c.cixAt||0)<1500)return;c.cixAt=n;const counts={};let total=0;for(const k of COLORS)counts[k[0]]=0;for(const id of Object.keys(db.limcolors))counts[id]=0;
+  for(const u of Object.values(db.users)){if(u.owner)continue;total++;for(const k of COLORS)if((u.xp||0)>=k[1])counts[k[0]]++;for(const id of (u.lim||[]))if(id in counts)counts[id]++}
+  send(c,{t:'cidx',counts,total})},
  mgget(c){send(c,mgMsg(c))},
  mgcreate(c,m){if(!c.u?.owner||!c.acct)return;
   if(mg)return flash(c,'A minigame is already live','warn');
