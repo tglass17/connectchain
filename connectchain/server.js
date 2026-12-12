@@ -29,10 +29,11 @@ let wBag=[],wLast='';
 function nextWord(){if(!wBag.length){wBag=[...new Set(WORDS)];for(let i=wBag.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[wBag[i],wBag[j]]=[wBag[j],wBag[i]]}if(wBag.length>1&&wBag[wBag.length-1]===wLast){const j=Math.random()*(wBag.length-1)|0;[wBag[wBag.length-1],wBag[j]]=[wBag[j],wBag[wBag.length-1]]}}wLast=wBag.pop();return wLast}
 const online=new Map(),bans={};let clients=new Set();
 const send=(c,o)=>c.ws.readyState===1&&c.ws.send(JSON.stringify(o));
-const pub=u=>{const t=u.owner?null:db.tags[u.name.toLowerCase()];return{name:u.name,dn:u.display||u.name,xp:u.xp,color:u.color,tag:t?t.text:u.tag,clan:u.clan&&db.clans&&db.clans[u.clan]?db.clans[u.clan].name:'',tc1:t&&t.c1,tc2:t&&t.c2,owner:!!u.owner,mod:!!u.mod,alpha:!!u.alpha,rv:!!u.reqview,re:!!u.reqedit,lev:u.lev?u.lev.limit:0,fm:!!u.fm,cmk:!!u.cmk,codes:!!u.codes,cl:u.codes?(u.codeLimit||0):0,qm:!!u.qmod}};
+const pub=u=>{const t=u.owner?null:db.tags[u.name.toLowerCase()];return{name:u.name,dn:u.display||u.name,xp:u.xp,color:u.color,tag:u.owner?((db.ownerTag&&db.ownerTag.text)||u.tag):t?t.text:u.tag,clan:u.clan&&db.clans&&db.clans[u.clan]?db.clans[u.clan].name:'',tc1:t&&t.c1,tc2:t&&t.c2,owner:!!u.owner,mod:!!u.mod,alpha:!!u.alpha,rv:!!u.reqview,re:!!u.reqedit,lev:u.lev?u.lev.limit:0,fm:!!u.fm,cmk:!!u.cmk,codes:!!u.codes,cl:u.codes?(u.codeLimit||0):0,qm:!!u.qmod}};
 const dn=u=>u.display||u.name;
 const specState=bt=>({t:'spec',p:bt.p.map(c=>pub(c.u)),chain:bt.chain,lives:bt.lives,turn:bt.turn,live:bt.live});
 const me=c=>({...pub(c.u),bal:c.u.bal,mult:c.u.mult,account:!!c.acct,lim:c.u.lim||[],themes:c.u.owner?['rainbow']:(c.u.themes||[]),creq:(db.clans[c.u.creq]||{}).name||''});
+function ownerTagSet(c,m){if(!c.u?.owner||!c.acct)return;const h=/^#[0-9a-f]{6}$/i,o=db.ownerTag||{};const c1=h.test(m.c1)?m.c1:o.c1||'#ff0080',c2=h.test(m.c2)?m.c2:o.c2||'#00d4ff';let text=o.text||'';if(typeof m.text==='string'){text=m.text.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,16);if(text==='OWNER')text=''}db.ownerTag={c1,c2,text};save();lobby();try{send(c,{t:'me',me:me(c)})}catch(e){}flash(c,'Owner tag saved','ok')}
 function lobby(){const l=[...online.values()].map(c=>({...pub(c.u),busy:!!c.bt,away:!!c.inact,endless:!!c.end,party:!!c.plob,acct:!!c.acct}));for(const c of online.values())send(c,{t:'lobby',list:l,ownerTag:db.ownerTag})}
 const takeXp=(c,n)=>{const u=c&&c.u;if(!u||u.owner||!(n>0))return 0;const t=Math.min(n,u.xp);u.xp-=t;u.bal=Math.max(0,u.bal-n);gain(u,-n);if(c.acct)save();try{send(c,{t:'me',me:me(c)})}catch(e){}return t};
 const addXp=(c,n)=>{if(!c.u.owner){c.u.xp+=n;c.u.bal+=n;gain(c.u,n)}if(c.acct)save();send(c,{t:'me',me:me(c)})};
@@ -736,10 +737,10 @@ const handlers={
   send(c,{t:'lbfind',q,exact:ex?{...pub(ex),ranks:rankOf(ex)}:null,matches:ms})},
  syncbal(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t||t.u.owner)return;t.u.bal=Math.max(0,t.u.xp);save();if(t.c)send(t.c,{t:'me',me:me(t.c)});flash(c,t.u.name+"'s balance set to "+t.u.xp.toLocaleString('en-US')+' XP','ok')},
  grant(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t)return;const n=Math.max(-1e6,Math.min(1e6,+m.xp|0));t.u.xp=Math.max(0,t.u.xp+n);gain(t.u,n);{const k=COLORS.find(x=>x[0]==t.u.color);if(k&&!t.u.owner&&t.u.xp<k[1])t.u.color='white'}t.u.bal=Math.max(0,t.u.bal+n);save();if(t.c)send(t.c,{t:'me',me:me(t.c)});lobby()},
- settag(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t)return;const h=/^#[0-9a-f]{6}$/i;if(t.u.owner){if(h.test(m.c1)&&h.test(m.c2)){db.ownerTag={c1:m.c1,c2:m.c2};save();lobby();flash(c,'Owner tag colors saved','ok')}return}const k=t.u.name.toLowerCase(),x=String(m.text||'').slice(0,16);
+ settag(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t)return;const h=/^#[0-9a-f]{6}$/i;if(t.u.owner){ownerTagSet(c,m);return}const k=t.u.name.toLowerCase(),x=String(m.text||'').slice(0,16);
   if(!x)delete db.tags[k];else db.tags[k]={text:x,c1:h.test(m.c1)?m.c1:'#dddddd',c2:h.test(m.c2)?m.c2:'#aaaaaa'};t.u.tag='';save();lobby()},
  mytagcolor(c,m){if(!c.u||!c.acct||!c.u.mod||c.u.owner)return;const k=c.u.name.toLowerCase(),t=db.tags[k];if(!t)return flash(c,'You do not have a tag yet','warn');const h=/^#[0-9a-f]{6}$/i;if(!h.test(m.c1)||!h.test(m.c2))return;t.c1=m.c1;t.c2=m.c2;save();send(c,{t:'me',me:me(c)});lobby();flash(c,'Tag color saved','ok')},
- ownertag(c,m){if(!c.u?.owner||!c.acct)return;const h=/^#[0-9a-f]{6}$/i;if(h.test(m.c1)&&h.test(m.c2)){db.ownerTag={c1:m.c1,c2:m.c2};save();lobby();flash(c,'Owner tag colors saved','ok')}}};
+ ownertag(c,m){ownerTagSet(c,m)}};
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.gif':'image/gif','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.mp3':'audio/mpeg'};
 const ASSETS=['projectile.png','projectexplosion.gif','black-hole-loop-animation-on-black-background-isolated-transparent-alpha-png.webp','pixil-frame-0.png','coinconnect.png'];
 /* ---- domain lock + proxy blocker ---- */
