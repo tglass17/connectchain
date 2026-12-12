@@ -196,6 +196,18 @@ html.tkbrown{transition:filter 1.2s;filter:sepia(1) saturate(1.8) hue-rotate(-12
 .cixt.no .cixs2{filter:grayscale(1) contrast(.7);opacity:.6}
 .cixl{text-align:right;line-height:1.15}.cixk{display:block;font-weight:800;font-size:13px;color:#fff;text-shadow:0 1px 2px #000}.cixn{display:block;font-weight:800;font-size:13px;color:#d9ffe2;text-shadow:0 1px 2px #000}.cixt.no .cixn{color:#e5e7eb}
 #cixtip{position:fixed;z-index:160;background:#111;color:#fff;border:2px solid #fff;border-radius:8px;padding:5px 9px;font-size:13px;font-weight:700;max-width:min(260px,calc(100vw - 16px));pointer-events:none;display:none;text-align:center;line-height:1.3}
+
+@keyframes cixhaze{0%{background-position:0% 0%,100% 100%,50% 50%}50%{background-position:100% 60%,0% 30%,50% 50%}100%{background-position:0% 0%,100% 100%,50% 50%}}
+@keyframes cixsweep{0%{transform:translateX(-140%) skewX(-20deg)}55%,100%{transform:translateX(340%) skewX(-20deg)}}
+@keyframes cixglow{50%{box-shadow:0 0 26px 4px var(--sg),inset 0 0 18px #ffffff22}}
+.cixt.solo{--sg:#a78bfa;overflow:hidden;border-color:#c4b5fd;background:radial-gradient(circle at 20% 20%,#7c3aed66,transparent 55%) 0 0/200% 200%,radial-gradient(circle at 85% 85%,#22d3ee55,transparent 55%) 0 0/200% 200%,radial-gradient(circle at 50% 50%,#1b1233,#05030c 85%);animation:cixhaze 7s ease-in-out infinite,cixglow 3s ease-in-out infinite}
+.cixt.solo.own{--sg:#4ade80;border-color:#86efac;background:radial-gradient(circle at 20% 20%,#22c55e77,transparent 55%) 0 0/200% 200%,radial-gradient(circle at 85% 85%,#a3e63566,transparent 55%) 0 0/200% 200%,radial-gradient(circle at 50% 50%,#0b2a1a,#030a06 85%)}
+.cixt.solo.no{--sg:#9ca3af;border-color:#6b7280;background:radial-gradient(circle at 20% 20%,#6b728055,transparent 55%) 0 0/200% 200%,radial-gradient(circle at 50% 50%,#1f2937,#05060a 85%)}
+.cixt.solo::after{content:'';position:absolute;top:-10%;bottom:-10%;left:0;width:38%;background:linear-gradient(90deg,transparent,#ffffff55,transparent);animation:cixsweep 4.2s ease-in-out infinite;pointer-events:none;z-index:2}
+.cixt.solo .cixs2{background:#ffffffd9;box-shadow:0 0 14px var(--sg),inset 0 0 10px #0003;position:relative;z-index:1}
+.cixt.solo.no .cixs2{opacity:.55}
+.cixbd{position:absolute;top:3px;left:5px;z-index:3;font-size:10px;font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 0 6px #fff9,0 0 10px var(--sg);background:#0009;border:1px solid var(--sg);border-radius:6px;padding:0 5px}
+.cixt.solo .cixk,.cixt.solo .cixn{position:relative;z-index:3}
 </style></head><body>
 <header><b>ConnectChain</b>
 <div id="out"><input id="gname" placeholder="type username here" maxlength="16" autocomplete="off"><button class="go" onclick="guest()">Enter</button>
@@ -434,8 +446,8 @@ function cixList(){const own=you&&you.owner,out=[];for(const c of colors)out.pus
 function cixRender(){if(!you)return;let o=$('cix');if(!o){o=document.createElement('div');o.id='cix';o.onclick=e=>{if(e.target===o)cixClose()};document.body.appendChild(o)}
  const L=cixList(),got=L.filter(x=>x.has).length,pc=L.length?Math.round(got/L.length*100):0,cnt=cixD?cixD.counts:{};
  o.style.cssText='position:fixed;inset:0;z-index:140;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
- o.innerHTML=`<div id="cixp"><div class="cixh"><div><div style="font-size:26px;font-weight:800">Color Index</div><div style="opacity:.85;font-size:14px">All Colors</div></div><div class="cixs"><b>${got}/${L.length}</b> colors<div class="cixbar"><i style="width:${pc}%"></i></div></div><button class="cixx" onclick="cixClose()">X</button></div><div class="cixg">${L.map(x=>{const n=cnt[x.id],tip=(n==null?'':'👥 '+n.toLocaleString('en-US')+' exist · ')+x.how+(x.has?' · Owned':' · Not owned')+' · click to see who';
-  return `<div class="cixt ${x.has?'own':'no'}" data-tip="${esc(tip)}" onclick="cixWho('${esc(x.id)}')" style="cursor:pointer"><div class="cixs2">${nm({name:x.name,dn:x.name,color:x.id}).replace(/ data-n="[^"]*"/,'')}</div><div class="cixl"><span class="cixk">${x.kind}</span><span class="cixn">${esc(x.name)}</span></div></div>`}).join('')}</div></div>`;cixTipInit(o)}
+ o.innerHTML=`<div id="cixp"><div class="cixh"><div><div style="font-size:26px;font-weight:800">Color Index</div><div style="opacity:.85;font-size:14px">All Colors</div></div><div class="cixs"><b>${got}/${L.length}</b> colors<div class="cixbar"><i style="width:${pc}%"></i></div></div><button class="cixx" onclick="cixClose()">X</button></div><div class="cixg">${L.map(x=>{const n=cnt[x.id],tip=(n==null?'':'👥 '+n.toLocaleString('en-US')+' exist · ')+x.how+(n===1?' · ✨ 1 of 1':'')+(x.has?' · Owned':' · Not owned')+' · click to see who';
+  return `<div class="cixt ${x.has?'own':'no'}${n===1?' solo':''}" data-tip="${esc(tip)}" onclick="cixWho('${esc(x.id)}')" style="cursor:pointer">${n===1?'<span class="cixbd">✨ 1 OF 1</span>':''}<div class="cixs2">${nm({name:x.name,dn:x.name,color:x.id}).replace(/ data-n="[^"]*"/,'')}</div><div class="cixl"><span class="cixk">${x.kind}</span><span class="cixn">${esc(x.name)}</span></div></div>`}).join('')}</div></div>`;cixTipInit(o)}
 function cixTipInit(o){let tp=$('cixtip');if(!tp){tp=document.createElement('div');tp.id='cixtip';document.body.appendChild(tp)}const g=o.querySelector('.cixg');if(!g)return;let cur=null;
  g.onmouseover=e=>{const t=e.target.closest('.cixt');if(!t||t===cur)return;cur=t;tp.textContent=t.dataset.tip;tp.style.display='block';const r=t.getBoundingClientRect(),w=tp.offsetWidth,h=tp.offsetHeight;let x=r.left+r.width/2-w/2;x=Math.max(8,Math.min(x,innerWidth-w-8));let y=r.top-h-8;if(y<8)y=r.bottom+8;tp.style.left=x+'px';tp.style.top=y+'px'};
  g.onmouseleave=()=>{cur=null;tp.style.display='none'};g.onmouseout=e=>{if(!e.relatedTarget||!e.relatedTarget.closest||!e.relatedTarget.closest('.cixt')){cur=null;tp.style.display='none'}}}
