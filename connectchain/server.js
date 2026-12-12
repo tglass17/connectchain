@@ -325,7 +325,7 @@ const mgHist=()=>db.mghist=Array.isArray(db.mghist)?db.mghist:[];
 function mgGen(d,secs){const span=secs*1000,toks=[];for(const[red,iv]of[[0,d.gi],[1,d.ri]]){let t=300+Math.random()*iv;while(t<span-500){toks.push([Math.round(t),+(5+Math.random()*88).toFixed(1),+(14+Math.random()*72).toFixed(1),red]);t+=iv*(0.6+Math.random()*0.8)}}toks.sort((a,b)=>a[0]-b[0]);return toks}
 function mgMsg(c){const g=mg;return{t:'mg',now:Date.now(),owner:!!(c.u&&c.u.owner),hist:mgHist().slice(-10).reverse(),live:g?{id:g.id,modeName:MG_MODES[g.mode].name,diff:g.diff,diffName:MG_DIFF[g.diff].name,secs:g.secs,rw:rwText(g.rw),t0:g.t0,endsAt:g.endsAt,n:g.players.size,joined:!!(c.acct&&c.u&&g.players.has(c.u.name)),by:g.by}:null}}
 const mgPush=()=>{for(const x of online.values())send(x,mgMsg(x))};
-const mgStartMsg=(g,p)=>({t:'mgstart',now:Date.now(),id:g.id,modeName:MG_MODES[g.mode].name,diffName:MG_DIFF[g.diff].name,diff:g.diff,t0:g.t0,endsAt:g.endsAt,life:MG_DIFF[g.diff].life,sz:MG_DIFF[g.diff].sz,pts:p.pts,done:[...p.clicked],toks:g.toks});
+const mgStartMsg=(g,p)=>({t:'mgstart',now:Date.now(),id:g.id,modeName:MG_MODES[g.mode].name,diffName:MG_DIFF[g.diff].name,diff:g.diff,t0:g.t0,endsAt:g.endsAt,life:MG_DIFF[g.diff].life,sz:MG_DIFF[g.diff].sz,pts:p.pts,done:[...p.clicked],toks:p.toks});
 function mgEnd(cancel){const g=mg;if(!g)return;mg=null;clearTimeout(mgTimer);if(cancel)evtCool=Date.now()+2000;
  const rank=[...g.players.entries()].map(([name,p])=>({name,pts:p.pts,at:p.at})).sort((a,b)=>b.pts-a.pts||a.at-b.at),top=rank[0],won=!cancel&&!!top&&top.pts>0,dnOf=n=>dn(db.users[n]||{name:n});
  let rwTxt='';if(won){giveReward(top.name,g.rw);rwTxt=rwText(g.rw)}
@@ -333,7 +333,7 @@ function mgEnd(cancel){const g=mg;if(!g)return;mg=null;clearTimeout(mgTimer);if(
  save();const topList=rank.slice(0,5).map(r=>({dn:dnOf(r.name),pts:r.pts}));
  for(const x of online.values()){const p=x.u&&g.players.get(x.u.name);send(x,{t:'mgend',cancel:!!cancel,winner:won?{dn:dnOf(top.name),pts:top.pts}:null,top:topList,n:g.players.size,rw:rwTxt,modeName:MG_MODES[g.mode].name,diffName:MG_DIFF[g.diff].name,yours:p?{pts:p.pts,rank:rank.findIndex(r=>r.name===x.u.name)+1}:null});send(x,mgMsg(x))}}
 // ---- Hanukkah event: 8 days, one wheel spin per day, prizes kept in u.hk ----
-const HK_START=Date.parse(process.env.HK_START||'2026-12-04T05:00:00Z'),HK_DAYS=8,HK_DAY=864e5,HK_END=HK_START+HK_DAYS*HK_DAY,HK_COL='l_hanukkah',HK_XP=2000;
+const HK_START=Date.parse(process.env.HK_START||'2026-12-04T05:00:00Z'),HK_DAYS=8,HK_DAY=864e5,HK_END=Date.parse(process.env.HK_END||'2026-12-12T12:00:00Z'),HK_COL='l_hanukkah',HK_XP=2000;
 const HK_PRIZES=['xp','color','tok','scare','hole','life'],HK_W=[2500,300,1800,1800,1800,1800],HK_ITEMS=['tok','scare','hole','life'];
 const hkData=u=>{const h=u.hk=u.hk&&typeof u.hk==='object'?u.hk:{};h.d=Array.isArray(h.d)?h.d:[];h.inv=h.inv&&typeof h.inv==='object'?h.inv:{};return h};
 function hkMsg(c){const now=Date.now(),u=c.u,h=hkData(u),inv={};for(const k of HK_ITEMS)inv[k]=Math.max(0,h.inv[k]|0);const has=HK_ITEMS.some(k=>inv[k]>0);
@@ -410,9 +410,9 @@ const handlers={
  mgcancel(c){if(!c.u?.owner||!c.acct||!mg)return;mgEnd(true)},
  mgjoin(c){if(!c.acct)return flash(c,'Sign up for an account to play minigames','bad');if(c.u.owner)return flash(c,'The owner cannot play minigames','warn');
   if(!mg||mg.endsAt-Date.now()<3000)return flash(c,'No minigame is live right now','warn');
-  let p=mg.players.get(c.u.name);if(!p){p={pts:0,clicked:new Set(),at:0,last:0};mg.players.set(c.u.name,p)}send(c,mgStartMsg(mg,p))},
+  let p=mg.players.get(c.u.name);if(!p){p={pts:0,clicked:new Set(),at:0,last:0,toks:mg.toks.map(k=>[k[0],+(5+Math.random()*88).toFixed(1),+(14+Math.random()*72).toFixed(1),k[3]])};mg.players.set(c.u.name,p)}send(c,mgStartMsg(mg,p))},
  mgclick(c,m){const g=mg;if(!g||!c.acct||c.u.owner)return;const p=g.players.get(c.u.name);if(!p)return;const now=Date.now(),el=now-g.t0;if(el<0||now>g.endsAt+400)return;if(now-p.last<40)return;
-  const id=m.id|0;if(id!==m.id||id<0||id>=g.toks.length||p.clicked.has(id))return;const k=g.toks[id],life=MG_DIFF[g.diff].life;if(el<k[0]-1200||el>k[0]+life+2500)return;
+  const id=m.id|0;if(id!==m.id||id<0||id>=p.toks.length||p.clicked.has(id))return;const k=p.toks[id],life=MG_DIFF[g.diff].life;if(el<k[0]-1200||el>k[0]+life+2500)return;
   p.last=now;p.clicked.add(id);p.pts+=k[3]?-1:1;p.at=now;send(c,{t:'mgpts',pts:p.pts,id,r:k[3]})},
  coincodes(c){if(c.u?.owner&&c.acct)send(c,coinMsg())},
  coinset(c,m){if(!c.u?.owner||!c.acct)return;const base=discoBase(),off=ccxOff();if(m.all===true||m.all===false){off.clear();if(m.all===false)base.forEach(id=>off.add(id))}else{const id=String(m.id||'');if(!base.includes(id))return;if(m.on)off.delete(id);else off.add(id)}db.ccx=[...off].filter(id=>base.includes(id));save();send(c,coinMsg())},
