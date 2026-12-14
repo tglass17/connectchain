@@ -326,6 +326,7 @@ function lcRead(){const k=$('lck').value,st=[$('lc1').value];if(k!='solid'){st.p
 function lcPrev(){const e=$('lcprev');if(!e)return;const fl=[...$('lca').options].find(o=>o.value=='flow');fl.disabled=$('lck').value=='solid';if(fl.disabled&&$('lca').value=='flow')$('lca').value='none';const d=lcRead();$('lcrow').style.display=d.kind=='solid'?'none':'flex';e.innerHTML=`<span style="${limCss(d)}">${esc(d.name||'Sample Name')}</span>`}
 const lcCreate=()=>send({t:'limcreate',...lcRead()});
 function openColorMaker(){showReqs=false;const mm=$('menu');mm.style.display='block';mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><h3 style="margin:0 0 4px">🎨 Color Maker</h3><small>Design a limited color and put it in the Item Shop. Players buy it with XP.${you.owner?'':' You can set the price and delete colors you made (if nobody owns them yet).'}</small>`+lcForm()+`<hr><b>🎨 ${you.owner?'All limited colors':'Your colors'}</b><div id="lcl"></div>`;lcPrev();lcList()}
+function setMGC(n,on){send({t:'setmgc',to:n,on});closeMenu()}
 function setCMK(n,on){send({t:'setcmk',to:n,on});closeMenu()}
 function lcList(){const e=$('lcl');if(!e)return;e.innerHTML=Object.values(limDefs).filter(d=>you&&(you.owner||(d.by&&d.by.toLowerCase()==you.name.toLowerCase()))).map(d=>`<div class="row"><span style="font-size:20px"><span style="${limCss(d)}">${esc(d.name)}</span> <small>${(n=>n.k+(n.a!='none'?' · '+n.a:''))(limNorm(d))}${d.by?' · by '+esc(d.by):''}</small></span><span style="white-space:nowrap">${d.id=='l_harvestfeast'?'':`<input id="lp_${esc(d.id)}" type="number" min="0" value="${d.price||0}" title="Shop price (0 = not sold)" style="width:80px;font-size:14px"> <button style="font-size:14px;padding:6px 8px" onclick="send({t:'limprice',id:'${esc(d.id)}',price:$('lp_${esc(d.id)}').value})">🛍️ Set</button> `}<button class="no" style="font-size:14px;padding:6px 10px" onclick="if(confirm('Delete ${esc(d.name)}? Players who own it will lose it.'))send({t:'limdel',id:'${esc(d.id)}'})">✕</button></span></div>`).join('')||'<small>None yet.</small>'}
 /* Mega Lobby (owner) */
@@ -402,28 +403,69 @@ const mgSrv=()=>Date.now()+mgOff;
 function mgBadge(){const b=$('mgb');if(!b)return;const l=mgS&&mgS.live;b.textContent='🎮 Live Minigames'+(l?' (LIVE)':'');b.style.animation=l?'pulse 1s infinite':''}
 function openMg(){if(!you)return toast('Log in or pick a username first','warn');showReqs=false;mgOpen=true;const mm=$('menu');mm.style.display='block';
  const dsc={easy:'Mostly green. Red tokens appear slowly.',normal:'The default mix of green and red.',hard:'More red, and it respawns fast.',hardcore:'Mostly red and very quick!'};
- mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><h3 style="margin:0 0 6px">🎮 Live Minigames</h3>`+(you.owner?`<details style="margin:8px 0"><summary style="cursor:pointer;font-size:20px"><b><img class="pl" src="/ChatroomplusUI.png" alt="+">Create a minigame</b> <small>(only you can)</small></summary>
-<label><small>Minigame mode</small><select id="mgm" style="width:100%;margin:4px 0 8px"><option value="green">🟢 Green Tokens: click green, avoid red</option></select></label>
-<label><small>Difficulty</small><select id="mgd" onchange="$('mgdd').textContent=window.__mgdsc[this.value]" style="width:100%;margin:4px 0"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="hardcore">Hardcore</option></select></label><small id="mgdd">${dsc.normal}</small>
-<label style="display:block;margin-top:8px"><small>Minigame duration</small><div style="display:flex;gap:4px"><input id="mgn" type="number" min="1" value="60" style="width:55%;border:2px solid var(--t1)"><select id="mgu" style="width:45%"><option value="1">seconds</option><option value="60">minutes</option></select></div></label>
-<div style="margin-top:8px"><small>Winner's reward</small>${rwEditor()}</div>
+ mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><h3 style="margin:0 0 6px">🎮 Live Minigames</h3>`+((mgS&&mgS.can)||you.owner?`<details style="margin:8px 0"><summary style="cursor:pointer;font-size:20px"><b><img class="pl" src="/ChatroomplusUI.png" alt="+">Create a minigame</b> <small>(${you.owner?'only you can':'Minigame Creator'})</small></summary>
+<label><small>Minigame mode</small><select id="mgm" onchange="$('mgdw').style.display=this.value==='flappy'?'none':''" style="width:100%;margin:4px 0 8px"><option value="green">🟢 Green Tokens: click green, avoid red</option><option value="flappy">🐤 Flappy Bird: fly the furthest, hit a pipe and you are out</option></select></label>
+<div id="mgdw"><label><small>Difficulty</small><select id="mgd" onchange="$('mgdd').textContent=window.__mgdsc[this.value]" style="width:100%;margin:4px 0"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="hardcore">Hardcore</option></select></label><small id="mgdd">${dsc.normal}</small></div>
+<label style="display:block;margin-top:8px"><small>Minigame duration (the longest it can run)</small><div style="display:flex;gap:4px"><input id="mgn" type="number" min="1" value="60" style="width:55%;border:2px solid var(--t1)"><select id="mgu" style="width:45%"><option value="1">seconds</option><option value="60">minutes</option></select></div></label>
+<div style="margin-top:8px"><small>Winner's reward${you.owner?'':' (Minigame Creators: XP only, 1 to 1000)'}</small>${rwEditor()}</div>
 <button class="go" style="margin-top:8px;width:100%" onclick="mgMake()">🎮 Start minigame</button><small>Players get 15 seconds to join before it begins.</small></details>`:'')+`<div id="mgcard"></div><div id="mgh"></div>`;
- window.__mgdsc=dsc;if(you.owner)rwFill('');send({t:'mgget'});mgRender()}
-function mgMake(){send({t:'mgcreate',mode:$('mgm').value,diff:$('mgd').value,secs:Math.round((+$('mgn').value||0)*(+$('mgu').value)),reward:rwRead()})}
+ window.__mgdsc=dsc;rwFill('');send({t:'mgget'});mgRender()}
+function mgMake(){send({t:'mgcreate',mode:$('mgm').value,diff:$('mgm').value==='flappy'?'normal':$('mgd').value,secs:Math.round((+$('mgn').value||0)*(+$('mgu').value)),reward:rwRead()})}
 function mgRender(){const c=$('mgcard'),h=$('mgh');if(!c||!mgOpen)return;const L=mgS&&mgS.live,now=mgSrv();
  if(!L)c.innerHTML='<p style="opacity:.75">No minigame is live right now.</p>';
  else{const st=now<L.t0?`Starts in <b>${Math.ceil((L.t0-now)/1000)}s</b>`:`Ends in <b>${fmtMs(L.endsAt-now)}</b>`;
-  c.innerHTML=`<div style="border:3px solid #3b8cff;border-radius:14px;padding:10px;margin:8px 0;background:rgba(59,140,255,.1)"><b style="font-size:20px">🟢 ${L.modeName}</b> <span style="background:#1d5fd6;color:#fff;border-radius:8px;padding:1px 8px">${L.diffName}</span><div>Prize: <b>${L.rw}</b></div><div>${st} · ${L.n} playing</div>`+(you.owner?`<button class="no" style="margin-top:6px" onclick="send({t:'mgcancel'})">Cancel minigame</button>`:`<button class="go" style="margin-top:6px;width:100%" onclick="mgJoin()">${L.joined?'▶ Resume':'🎮 Join & Play'}</button>`)+`</div>`}
- h.innerHTML=mgS&&mgS.hist&&mgS.hist.length?'<h4 style="margin:10px 0 4px">🏆 Recent winners</h4>'+mgS.hist.map(x=>`<div style="font-size:14px;padding:2px 0">${x.winner?`<b>${esc(x.winner)}</b> (${x.pts} pts)`:'<i>no winner</i>'} · ${x.modeName} ${x.diffName}${x.rw?' · '+esc(x.rw):''}</div>`).join(''):''}
+  c.innerHTML=`<div style="border:3px solid #3b8cff;border-radius:14px;padding:10px;margin:8px 0;background:rgba(59,140,255,.1)"><b style="font-size:20px">${L.icon||'🟢'} ${L.modeName}</b> ${L.diffName?`<span style="background:#1d5fd6;color:#fff;border-radius:8px;padding:1px 8px">${L.diffName}</span>`:''}<div>Prize: <b>${L.rw}</b></div><div>${st} · ${L.n} playing</div>`+(L.canCancel?`<button class="no" style="margin-top:6px" onclick="send({t:'mgcancel'})">Cancel minigame</button>`:`<button class="go" style="margin-top:6px;width:100%" onclick="mgJoin()">${L.joined?'▶ Resume':'🎮 Join & Play'}</button>`)+`</div>`}
+ h.innerHTML=mgS&&mgS.hist&&mgS.hist.length?'<h4 style="margin:10px 0 4px">🏆 Recent winners</h4>'+mgS.hist.map(x=>`<div style="font-size:14px;padding:2px 0">${x.winner?`<b>${esc(x.winner)}</b> (${x.pts} ${x.unit==='pipes'?'pipes':'pts'})`:'<i>no winner</i>'} · ${x.modeName} ${x.diffName||''}${x.rw?' · '+esc(x.rw):''}</div>`).join(''):''}
 setInterval(()=>{if(mgOpen&&$('menu').style.display==='block'&&$('mgcard')&&mgS&&mgS.live)mgRender();else if(!($('menu').style.display==='block'))mgOpen=false},500);
 function mgJoin(){send({t:'mgjoin'})}
-function mgStop(){clearInterval(mgTick);mgTick=0;const l=$('mgl');if(l)l.remove();mgG=null}
-function mgBegin(m){mgOff=m.now-Date.now();mgStop();closeMenu();
+function mgStop(){clearInterval(mgTick);mgTick=0;if(mgG&&mgG.stop)mgG.stop();document.querySelectorAll('#mgl').forEach(e=>e.remove());const l=$('mgl');if(l)l.remove();mgG=null}
+function mgBegin(m){mgOff=m.now-Date.now();mgStop();closeMenu();if(m.fl)return flBegin(m);
  const l=document.createElement('div');l.id='mgl';l.style.cssText='position:fixed;inset:0;z-index:170;background:radial-gradient(#10213f,#050a16);overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none';
  l.innerHTML=`<div id="mgh2" style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:8px 12px;color:#fff;font-weight:800;z-index:2;background:rgba(0,0,0,.45)"><span>${m.modeName} · ${m.diffName}</span><span id="mgtm">--</span><span>Points: <b id="mgpt" style="font-size:24px">${m.pts}</b></span><button class="no" onclick="mgLeave()">Leave</button></div><div id="mgcd" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:900;color:#fff;pointer-events:none;z-index:3"></div>`;
  document.body.appendChild(l);
  mgG={id:m.id,t0:m.t0,endsAt:m.endsAt,life:m.life,sz:m.sz,toks:m.toks,done:new Set(m.done),els:new Map(),pts:m.pts};
  mgTick=setInterval(mgLoop,40);mgLoop()}
+/* ---- Flappy Bird minigame (same physics as the server, which replays your flaps to check your score) ---- */
+const FL={W:420,H:640,BX:110,R:12,G:0.42,FLAP:-6.8,SPD:2.6,PW:70,SP:215,GAP:170,P0:430,GR:24};
+function flRun(gaps,st,flaps,toF){if(st.dead)return st;while(st.f<toF){const f=st.f;let fl=false;while(st.fi<flaps.length&&flaps[st.fi]<=f){if(flaps[st.fi]===f)fl=true;st.fi++}
+  if(fl){st.vy=FL.FLAP;st.go=true}if(f>=FL.GR)st.go=true;
+  if(st.go){st.vy+=FL.G;st.y+=st.vy;if(st.y<0){st.y=0;st.vy=0}}
+  st.f=f+1;const sc=st.f*FL.SPD;if(st.y+FL.R>FL.H){st.dead=true;break}
+  const i0=Math.max(0,Math.floor((sc+FL.BX-FL.R-FL.P0-FL.PW)/FL.SP)),i1=Math.floor((sc+FL.BX+FL.R-FL.P0)/FL.SP);let hit=false;
+  for(let i=i0;i<=i1&&i<gaps.length;i++){const l=FL.P0+i*FL.SP-sc;if(FL.BX+FL.R>l+3&&FL.BX-FL.R<l+FL.PW-3){if(st.y-FL.R<gaps[i]-FL.GAP/2||st.y+FL.R>gaps[i]+FL.GAP/2)hit=true}}
+  const x=sc+FL.BX-FL.R-FL.P0-FL.PW;st.score=x<0?0:Math.floor(x/FL.SP)+1;if(hit){st.dead=true;break}}
+ return st}
+const flNew=()=>({f:0,fi:0,y:FL.H/2,vy:0,go:false,dead:false,score:0});
+let flImg=null;
+function flImgs(){if(!flImg){const m=s=>{const i=new Image();i.src=s;return i};flImg={pipe:m('/pipeBottom%20(1).png'),bird:m('/R%20(16).png')}}return flImg}
+function flPipe(c,img,x,y,len,flip){c.save();c.translate(x,y);if(flip)c.scale(1,-1);
+ if(img.complete&&img.naturalWidth){const nw=img.naturalWidth,nh=img.naturalHeight,cs=Math.round(nw*0.47),ch=Math.min(len,FL.PW*cs/nw);c.drawImage(img,0,0,nw,cs,0,0,FL.PW,ch);if(len>ch)c.drawImage(img,0,cs,nw,nh-cs,0,ch-0.5,FL.PW,len-ch+0.5)}
+ else{c.fillStyle='#73bf2e';c.fillRect(0,0,FL.PW,len);c.strokeStyle='#543847';c.lineWidth=3;c.strokeRect(0,0,FL.PW,len)}c.restore()}
+function flBegin(m){const l=document.createElement('div');l.id='mgl';l.style.cssText='position:fixed;inset:0;z-index:170;background:#fff;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center';
+ l.innerHTML=`<div style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:6px 12px;color:#111;font-weight:800;border-bottom:2px solid #eee;box-sizing:border-box;height:52px"><span>🐤 ${m.modeName}</span><span id="mgtm">--</span><button class="no" onclick="mgLeave()">Leave</button></div><canvas id="flc" style="margin-top:4px;border:2px solid #e5e7eb;border-radius:10px"></canvas><div id="mgcd" style="position:absolute;left:0;right:0;top:34%;text-align:center;font-size:96px;font-weight:900;color:#111;pointer-events:none"></div><div id="fld" style="position:absolute;left:0;right:0;top:36%;text-align:center;color:#111;pointer-events:none;display:none"></div>`;
+ document.body.appendChild(l);const cv=$('flc'),cx=cv.getContext('2d'),I=flImgs();
+ const S={flappy:true,id:m.id,t0:m.t0,endsAt:m.endsAt,gaps:m.fl.gaps,F:m.fl.F,flaps:m.fl.flaps.slice(),st:flNew(),sent:m.fl.flaps.length,rep:0,final:false,over:false,raf:0,lastRep:0};
+ mgG=S;let down=false;
+ const flap=()=>{if(S.over||S.st.dead)return;const el=mgSrv()-S.t0;if(el<0||mgSrv()>=S.endsAt)return;const f=S.st.f;if(S.flaps.length&&S.flaps[S.flaps.length-1]>=f)return;S.flaps.push(f)};
+ const rep=()=>send({t:'mgfl',from:S.sent,flaps:S.flaps.slice(S.sent,S.sent+400),f:S.st.f,dead:S.st.dead});
+ l.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();flap()});
+ const kd=e=>{if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){e.preventDefault();if(!e.repeat)flap()}};document.addEventListener('keydown',kd);
+ S.stop=()=>{cancelAnimationFrame(S.raf);document.removeEventListener('keydown',kd)};
+ const draw=()=>{const now=mgSrv(),el=now-S.t0,st=S.st;
+  if(!$('flc')){return}
+  const hh=innerHeight-64,sc=Math.max(.3,Math.min(hh/FL.H,(innerWidth-8)/FL.W)),dpr=devicePixelRatio||1;cv.style.width=FL.W*sc+'px';cv.style.height=FL.H*sc+'px';if(cv.width!==Math.round(FL.W*sc*dpr)){cv.width=Math.round(FL.W*sc*dpr);cv.height=Math.round(FL.H*sc*dpr)}
+  const target=Math.max(0,Math.min(S.F,Math.floor(el*0.06)));if(el>=0&&!st.dead)flRun(S.gaps,st,S.flaps,target);
+  cx.setTransform(cv.width/FL.W,0,0,cv.height/FL.H,0,0);cx.fillStyle='#fff';cx.fillRect(0,0,FL.W,FL.H);
+  const px=st.f*FL.SPD;for(let i=Math.max(0,Math.floor((px-FL.P0-FL.PW)/FL.SP));i<S.gaps.length;i++){const x=FL.P0+i*FL.SP-px;if(x>FL.W)break;if(x<-FL.PW)continue;const gt=S.gaps[i]-FL.GAP/2,gb=S.gaps[i]+FL.GAP/2;flPipe(cx,I.pipe,x,gt,gt,true);flPipe(cx,I.pipe,x,gb,FL.H-gb,false)}
+  const by=el<0?FL.H/2+Math.sin(now/220)*6:st.y;cx.save();cx.translate(FL.BX,by);cx.rotate(Math.max(-.45,Math.min(1.1,st.vy*.07)));
+  if(I.bird.complete&&I.bird.naturalWidth){const bw=50,bh=bw*I.bird.naturalHeight/I.bird.naturalWidth;cx.drawImage(I.bird,-bw/2,-bh/2,bw,bh)}else{cx.fillStyle='#ffd400';cx.beginPath();cx.arc(0,0,FL.R+4,0,7);cx.fill();cx.strokeStyle='#000';cx.stroke()}cx.restore();
+  cx.textAlign='center';cx.lineJoin='round';cx.font='800 64px "Fredoka One",Arial,sans-serif';cx.lineWidth=8;cx.strokeStyle='#fff';cx.strokeText(st.score,FL.W/2,86);cx.fillStyle='#111';cx.fillText(st.score,FL.W/2,86);
+  $('mgtm').textContent=el<0?'Get ready':fmtMs(Math.max(0,S.endsAt-now));$('mgcd').textContent=el<0?Math.ceil(-el/1000):el<700?'GO!':'';
+  if(el>=0&&!S.final&&now-S.lastRep>1000&&!st.dead){S.lastRep=now;rep()}
+  if(st.dead&&!S.over){S.over=true;rep();const d=$('fld');d.style.display='block';d.innerHTML=`<div style="display:inline-block;background:#111d;color:#fff;border-radius:16px;padding:14px 22px"><div style="font-size:40px;font-weight:900">Out!</div><div style="font-size:22px">You passed <b>${st.score}</b> pipe${st.score==1?'':'s'}</div><div style="opacity:.8;margin-top:4px">Waiting for the others…</div></div>`}
+  if(now>=S.endsAt&&!S.final&&!st.dead){S.final=true;rep()}
+  S.raf=requestAnimationFrame(draw)};
+ draw()}
 function mgLeave(){mgStop()}
 function mgLoop(){const g=mgG;if(!g)return;const now=mgSrv(),el=now-g.t0,l=$('mgl');if(!l)return;
  const cd=$('mgcd');if(el<0){cd.textContent=Math.ceil(-el/1000)}else cd.textContent=el<700?'GO!':'';
@@ -438,7 +480,7 @@ function mgFloat(x,y,red){const f=document.createElement('div');f.textContent=re
 function mgWinner(m){mgStop();mgOpen=false;const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:180;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:16px';
  const body=m.cancel?'<h2>Minigame cancelled</h2>':`<div style="font-size:26px">${m.modeName} · ${m.diffName}</div><div id="mgw" style="font-size:36px;font-weight:900;margin:14px 0;min-height:90px">And the winner is…</div><div id="mgx" style="opacity:0;transition:opacity .6s"></div>`;
  o.innerHTML=`<div style="max-width:420px;width:100%;background:#13264a;border:3px solid #3b8cff;border-radius:18px;padding:18px">${body}<button class="go" style="margin-top:12px" onclick="this.closest('div[style*=fixed]').remove()">Close</button></div>`;document.body.appendChild(o);
- if(m.cancel)return;setTimeout(()=>{const w=m.winner;$('mgw')&&($('mgw').innerHTML=w?`🏆 ${esc(w.dn)}<br><small>${w.pts} points</small>`:'Nobody scored this time');if(w)try{confetti&&confetti()}catch(e){}
+ if(m.cancel)return;setTimeout(()=>{const w=m.winner;$('mgw')&&($('mgw').innerHTML=w?`🏆 ${esc(w.dn)}<br><small>${w.pts} ${m.unit||'points'}</small>`:'Nobody scored this time');if(w)try{confetti&&confetti()}catch(e){}
   const x=$('mgx');if(x){x.innerHTML=(m.rw&&w?`<div>Prize: <b>${esc(m.rw)}</b></div>`:'')+m.top.map((r,i)=>`<div style="font-size:18px">${i+1}. ${esc(r.dn)}: ${r.pts}</div>`).join('')+(m.yours?`<div style="margin-top:8px;color:#9dffa8">You: ${m.yours.pts} pts (rank ${m.yours.rank} of ${m.n})</div>`:'');x.style.opacity=1}},3200)}
 /* ---- Color Index ---- */
 let cixD=null;
@@ -544,7 +586,7 @@ function on(m){
  if(m.t=='cidx'){cixD=m;if($('cix'))cixRender()}
  if(m.t=='mg'){mgS=m;mgOff=m.now-Date.now();mgBadge();mgRender()}
  if(m.t=='mgstart')mgBegin(m);
- if(m.t=='mgpts'&&mgG){mgG.pts=m.pts;const e=$('mgpt');if(e)e.textContent=m.pts}
+ if(m.t=='mgpts'&&mgG){if(mgG.flappy){mgG.sent=m.n}else{mgG.pts=m.pts;const e=$('mgpt');if(e)e.textContent=m.pts}}
  if(m.t=='mgend')mgWinner(m);
  if(m.t=='raffles'){raffles=m.list.map(r=>({...r,end:Date.now()+r.ms}));rfBadge();renderRaffles()}
  if(m.t=='rafflewin')rfReveal(m)
@@ -755,6 +797,7 @@ function openMenu(n){if(you&&you.owner&&n==you.name)n='__me';tagTo=n;const me=n=
   (me?'':`<button class="no" onclick="saveTag(true)">Remove tag</button><hr>XP: <input id="gx" type="number" min="0" value="100" style="width:110px"><br><button class="go" onclick="grantXp('${esc(n)}','add')"><img class="pl" src="/ChatroomplusUI.png" alt="+">Grant XP</button> <button class="no" onclick="grantXp('${esc(n)}','remove')">➖ Remove XP</button> <button onclick="grantXp('${esc(n)}','reset')">Reset to 0</button><br><button onclick="send({t:'syncbal',to:'${esc(n)}'})">⚖️ Set balance = XP</button>`);
   if(!me&&!cur.owner)h+=`<hr><b>Mod Powers</b><br>${cur.mod?`<button class="no" onclick="setMod('${esc(n)}',false)">Revoke Mod</button>`:`<button class="go" onclick="setMod('${esc(n)}',true)">Grant Mod</button>`}<br><br><b>Alpha Powers</b> <small>(global messages + polls)</small><br>${cur.alpha?`<button class="no" onclick="setAlpha('${esc(n)}',false)">Revoke Alpha</button>`:`<button class="go" onclick="setAlpha('${esc(n)}',true)">Grant Alpha</button>`}<br><br><b>Mod Request Viewer</b> <small>(sees the ✉️ envelope, view only)</small><br>${cur.rv?`<button class="no" onclick="setRv('${esc(n)}',false)">Revoke Viewer</button>`:`<button class="go" onclick="setRv('${esc(n)}',true)">Grant Viewer</button>`}<br><br><b>Mod Request Editor</b> <small>(can also accept, deny and respond)</small><br>${cur.re?`<button class="no" onclick="setRe('${esc(n)}',false)">Revoke Editor</button>`:`<button class="go" onclick="setRe('${esc(n)}',true)">Grant Editor</button>`}`}
  if(own&&!me&&!cur.owner&&cur.acct)h+=`<hr><b>🎨 Color Maker</b> <small>(can make limited colors &amp; sell them in the shop)</small><br><button class="go" onclick="setCMK('${esc(n)}',${!cur.cmk})">${cur.cmk?'Revoke Color Maker':'Grant Color Maker'}</button>`;
+ if(own&&!me&&!cur.owner&&cur.acct)h+=`<hr><b>🎮 Minigame Creator</b> <small>(can start Live Minigames, XP prizes up to 1000)</small><br><button class="go" onclick="setMGC('${esc(n)}',${!cur.mgc})">${cur.mgc?'Revoke Minigame Creator':'Grant Minigame Creator'}</button>`;
  if(own&&!me&&!cur.owner&&cur.acct)h+=`<hr><b>🔮 Fact Maker</b> <small>(can add facts to Player Facts)</small><br><button class="go" onclick="setFM('${esc(n)}',${!cur.fm})">${cur.fm?'Revoke Fact Maker':'Grant Fact Maker'}</button>`;
  if(own&&!me&&!cur.owner&&cur.acct)h+=`<hr><b>🎟️ Code Maker</b> <small>(codes up to 1000 XP each)</small><br>Codes they can make per day: <input id="cml" type="number" min="1" max="100" value="${cur.cl||5}" style="width:80px"> <button class="go" onclick="setCodes('${esc(n)}',true)">${cur.codes?'Update limit':'Grant'}</button>${cur.codes?` <button class="no" onclick="setCodes('${esc(n)}',false)">Revoke</button>`:''}`;
  if(own&&!me&&!cur.owner&&cur.acct)h+=`<hr><b>📜 Quest Moderator</b> <small>(can add, edit and delete Daily Quests)</small><br>${cur.qm?`<button class="no" onclick="setQm('${esc(n)}',false)">Revoke</button>`:`<button class="go" onclick="setQm('${esc(n)}',true)">Grant</button>`}`;
