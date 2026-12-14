@@ -29,7 +29,7 @@ let wBag=[],wLast='';
 function nextWord(){if(!wBag.length){wBag=[...new Set(WORDS)];for(let i=wBag.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[wBag[i],wBag[j]]=[wBag[j],wBag[i]]}if(wBag.length>1&&wBag[wBag.length-1]===wLast){const j=Math.random()*(wBag.length-1)|0;[wBag[wBag.length-1],wBag[j]]=[wBag[j],wBag[wBag.length-1]]}}wLast=wBag.pop();return wLast}
 const online=new Map(),bans={};let clients=new Set();
 const send=(c,o)=>c.ws.readyState===1&&c.ws.send(JSON.stringify(o));
-const pub=u=>{const t=u.owner?null:db.tags[u.name.toLowerCase()];return{name:u.name,dn:u.display||u.name,xp:u.xp,color:u.color,tag:u.owner?((db.ownerTag&&db.ownerTag.text)||u.tag):t?t.text:u.tag,clan:u.clan&&db.clans&&db.clans[u.clan]?db.clans[u.clan].name:'',tc1:t&&t.c1,tc2:t&&t.c2,owner:!!u.owner,mod:!!u.mod,alpha:!!u.alpha,rv:!!u.reqview,re:!!u.reqedit,lev:u.lev?u.lev.limit:0,fm:!!u.fm,cmk:!!u.cmk,codes:!!u.codes,cl:u.codes?(u.codeLimit||0):0,qm:!!u.qmod}};
+const pub=u=>{const t=u.owner?null:db.tags[u.name.toLowerCase()];return{name:u.name,dn:u.display||u.name,xp:u.xp,color:u.color,tag:u.owner?((db.ownerTag&&db.ownerTag.text)||u.tag):t?t.text:u.tag,clan:u.clan&&db.clans&&db.clans[u.clan]?db.clans[u.clan].name:'',tc1:t&&t.c1,tc2:t&&t.c2,owner:!!u.owner,mod:!!u.mod,alpha:!!u.alpha,rv:!!u.reqview,re:!!u.reqedit,lev:u.lev?u.lev.limit:0,fm:!!u.fm,cmk:!!u.cmk,mgc:!!u.mgc,codes:!!u.codes,cl:u.codes?(u.codeLimit||0):0,qm:!!u.qmod}};
 const dn=u=>u.display||u.name;
 const specState=bt=>({t:'spec',p:bt.p.map(c=>pub(c.u)),chain:bt.chain,lives:bt.lives,turn:bt.turn,live:bt.live});
 const me=c=>({...pub(c.u),bal:c.u.bal,mult:c.u.mult,account:!!c.acct,lim:c.u.lim||[],themes:c.u.owner?['rainbow']:(c.u.themes||[]),creq:(db.clans[c.u.creq]||{}).name||''});
@@ -322,19 +322,32 @@ function giveReward(name,r){const k=acctName(name),u=k&&db.users[k];if(!u||u.own
  save();const c=find(u.name);if(c&&c.u===u)send(c,{t:'me',me:me(c)});return true}
 /* ---- Live Minigames (only the owner can create them) ---- */
 const MG_DIFF={easy:{name:'Easy',gi:600,ri:3400,life:2800,sz:150},normal:{name:'Normal',gi:650,ri:1000,life:2300,sz:140},hard:{name:'Hard',gi:800,ri:480,life:1800,sz:125},hardcore:{name:'Hardcore',gi:1250,ri:210,life:1500,sz:110}};
-const MG_MODES={green:{name:'Green Tokens'}},MG_READY=15000,MG_MIN=20,MG_MAX=600;
+const MG_MODES={green:{name:'Green Tokens',icon:'🟢',unit:'points'},flappy:{name:'Flappy Bird',icon:'🐤',unit:'pipes',nodiff:true}},MG_READY=15000,MG_MIN=20,MG_MAX=600;
+/* Flappy Bird: deterministic fixed-step physics. The browser and the server run the SAME maths, and the server replays each player's flaps to get the real score. */
+const FL={W:420,H:640,BX:110,R:12,G:0.42,FLAP:-6.8,SPD:2.6,PW:70,SP:215,GAP:170,P0:430,GR:24};
+function flGaps(secs){const n=Math.ceil((secs*60*FL.SPD+FL.BX+FL.W)/FL.SP)+4,lo=FL.GAP/2+60,hi=FL.H-FL.GAP/2-60,a=[];let y=FL.H/2+(Math.random()-.5)*80;for(let i=0;i<n;i++){a.push(Math.round(y));y+=(Math.random()*2-1)*135;y=Math.max(lo,Math.min(hi,y))}return a}
+function flRun(gaps,st,flaps,toF){if(st.dead)return st;while(st.f<toF){const f=st.f;let fl=false;while(st.fi<flaps.length&&flaps[st.fi]<=f){if(flaps[st.fi]===f)fl=true;st.fi++}
+  if(fl){st.vy=FL.FLAP;st.go=true}if(f>=FL.GR)st.go=true;
+  if(st.go){st.vy+=FL.G;st.y+=st.vy;if(st.y<0){st.y=0;st.vy=0}}
+  st.f=f+1;const sc=st.f*FL.SPD;if(st.y+FL.R>FL.H){st.dead=true;break}
+  const i0=Math.max(0,Math.floor((sc+FL.BX-FL.R-FL.P0-FL.PW)/FL.SP)),i1=Math.floor((sc+FL.BX+FL.R-FL.P0)/FL.SP);let hit=false;
+  for(let i=i0;i<=i1&&i<gaps.length;i++){const l=FL.P0+i*FL.SP-sc;if(FL.BX+FL.R>l+3&&FL.BX-FL.R<l+FL.PW-3){if(st.y-FL.R<gaps[i]-FL.GAP/2||st.y+FL.R>gaps[i]+FL.GAP/2)hit=true}}
+  const x=sc+FL.BX-FL.R-FL.P0-FL.PW;st.score=x<0?0:Math.floor(x/FL.SP)+1;if(hit){st.dead=true;break}}
+ return st}
+const flNew=()=>({f:0,fi:0,y:FL.H/2,vy:0,go:false,dead:false,score:0});
+
 let mg=null,mgTimer=0;
 const mgHist=()=>db.mghist=Array.isArray(db.mghist)?db.mghist:[];
 function mgGen(d,secs){const span=secs*1000,toks=[];for(const[red,iv]of[[0,d.gi],[1,d.ri]]){let t=300+Math.random()*iv;while(t<span-500){toks.push([Math.round(t),+(5+Math.random()*88).toFixed(1),+(14+Math.random()*72).toFixed(1),red]);t+=iv*(0.6+Math.random()*0.8)}}toks.sort((a,b)=>a[0]-b[0]);return toks}
-function mgMsg(c){const g=mg;return{t:'mg',now:Date.now(),owner:!!(c.u&&c.u.owner),hist:mgHist().slice(-10).reverse(),live:g?{id:g.id,modeName:MG_MODES[g.mode].name,diff:g.diff,diffName:MG_DIFF[g.diff].name,secs:g.secs,rw:rwText(g.rw),t0:g.t0,endsAt:g.endsAt,n:g.players.size,joined:!!(c.acct&&c.u&&g.players.has(c.u.name)),by:g.by}:null}}
+function mgMsg(c){const g=mg;return{t:'mg',now:Date.now(),owner:!!(c.u&&c.u.owner),can:!!(c.acct&&c.u&&(c.u.owner||c.u.mgc)),hist:mgHist().slice(-10).reverse(),live:g?{id:g.id,mode:g.mode,icon:MG_MODES[g.mode].icon,modeName:MG_MODES[g.mode].name,diff:g.diff,diffName:MG_MODES[g.mode].nodiff?'':MG_DIFF[g.diff].name,secs:g.secs,rw:rwText(g.rw),t0:g.t0,endsAt:g.endsAt,n:g.players.size,joined:!!(c.acct&&c.u&&g.players.has(c.u.name)),by:g.by,canCancel:!!(c.u&&(c.u.owner||c.u.name===g.byName))}:null}}
 const mgPush=()=>{for(const x of online.values())send(x,mgMsg(x))};
-const mgStartMsg=(g,p)=>({t:'mgstart',now:Date.now(),id:g.id,modeName:MG_MODES[g.mode].name,diffName:MG_DIFF[g.diff].name,diff:g.diff,t0:g.t0,endsAt:g.endsAt,life:MG_DIFF[g.diff].life,sz:MG_DIFF[g.diff].sz,pts:p.pts,done:[...p.clicked],toks:p.toks});
+const mgStartMsg=(g,p)=>g.mode==='flappy'?{t:'mgstart',now:Date.now(),id:g.id,mode:'flappy',modeName:MG_MODES.flappy.name,diffName:'',t0:g.t0,endsAt:g.endsAt,pts:p.pts,fl:{gaps:g.gaps,flaps:p.fl.flaps,dead:p.fl.st.dead,F:g.secs*60}}:{t:'mgstart',now:Date.now(),id:g.id,mode:g.mode,modeName:MG_MODES[g.mode].name,diffName:MG_DIFF[g.diff].name,diff:g.diff,t0:g.t0,endsAt:g.endsAt,life:MG_DIFF[g.diff].life,sz:MG_DIFF[g.diff].sz,pts:p.pts,done:[...p.clicked],toks:p.toks};
 function mgEnd(cancel){const g=mg;if(!g)return;mg=null;clearTimeout(mgTimer);if(cancel)evtCool=Date.now()+2000;
- const rank=[...g.players.entries()].map(([name,p])=>({name,pts:p.pts,at:p.at})).sort((a,b)=>b.pts-a.pts||a.at-b.at),top=rank[0],won=!cancel&&!!top&&top.pts>0,dnOf=n=>dn(db.users[n]||{name:n});
+ const rank=[...g.players.entries()].map(([name,p])=>({name,pts:p.pts,at:p.at,fr:p.fl?p.fl.st.f:0})).sort((a,b)=>b.pts-a.pts||b.fr-a.fr||a.at-b.at),top=rank[0],won=!cancel&&!!top&&top.pts>0,dnOf=n=>dn(db.users[n]||{name:n});
  let rwTxt='';if(won){giveReward(top.name,g.rw);rwTxt=rwText(g.rw)}
- if(!cancel){const h=mgHist();h.push({at:Date.now(),modeName:MG_MODES[g.mode].name,diffName:MG_DIFF[g.diff].name,secs:g.secs,n:g.players.size,winner:won?dnOf(top.name):'',pts:won?top.pts:0,rw:rwTxt});if(h.length>50)h.splice(0,h.length-50)}
+ if(!cancel){const h=mgHist();h.push({at:Date.now(),modeName:MG_MODES[g.mode].name,diffName:MG_MODES[g.mode].nodiff?'':MG_DIFF[g.diff].name,unit:MG_MODES[g.mode].unit,secs:g.secs,n:g.players.size,winner:won?dnOf(top.name):'',pts:won?top.pts:0,rw:rwTxt});if(h.length>50)h.splice(0,h.length-50)}
  save();const topList=rank.slice(0,5).map(r=>({dn:dnOf(r.name),pts:r.pts}));
- for(const x of online.values()){const p=x.u&&g.players.get(x.u.name);send(x,{t:'mgend',cancel:!!cancel,winner:won?{dn:dnOf(top.name),pts:top.pts}:null,top:topList,n:g.players.size,rw:rwTxt,modeName:MG_MODES[g.mode].name,diffName:MG_DIFF[g.diff].name,yours:p?{pts:p.pts,rank:rank.findIndex(r=>r.name===x.u.name)+1}:null});send(x,mgMsg(x))}}
+ for(const x of online.values()){const p=x.u&&g.players.get(x.u.name);send(x,{t:'mgend',cancel:!!cancel,winner:won?{dn:dnOf(top.name),pts:top.pts}:null,top:topList,n:g.players.size,rw:rwTxt,unit:MG_MODES[g.mode].unit,modeName:MG_MODES[g.mode].name,diffName:MG_MODES[g.mode].nodiff?'':MG_DIFF[g.diff].name,yours:p?{pts:p.pts,rank:rank.findIndex(r=>r.name===x.u.name)+1}:null});send(x,mgMsg(x))}}
 // ---- Hanukkah event: 8 days, one wheel spin per day, prizes kept in u.hk ----
 const HK_START=Date.parse(process.env.HK_START||'2026-12-04T05:00:00Z'),HK_DAYS=8,HK_DAY=864e5,HK_END=Date.parse(process.env.HK_END||'2026-12-12T12:00:00Z'),HK_COL='l_hanukkah',HK_XP=2000;
 const HK_PRIZES=['xp','color','tok','scare','hole','life'],HK_W=[2500,300,1800,1800,1800,1800],HK_ITEMS=['tok','scare','hole','life'];
@@ -401,20 +414,30 @@ const handlers={
   for(const u of Object.values(db.users)){if(u.owner)continue;total++;for(const k of COLORS)if((u.xp||0)>=k[1])counts[k[0]]++;for(const id of (u.lim||[]))if(id in counts)counts[id]++}
   send(c,{t:'cidx',counts,total})},
  mgget(c){send(c,mgMsg(c))},
- mgcreate(c,m){if(!c.u?.owner||!c.acct)return;
+ mgfl(c,m){const g=mg;if(!g||g.mode!=='flappy'||!c.acct)return;const p=g.players.get(c.u.name);if(!p||!p.fl)return;const now=Date.now();if(now-(p.fl.last||0)<250&&!m.dead)return;p.fl.last=now;
+  const F=g.secs*60,lim=Math.max(0,Math.floor((now-g.t0)*0.06))+15,f=Math.min(F,lim,Math.max(0,m.f|0)),arr=Array.isArray(m.flaps)?m.flaps:[],from=m.from|0,F0=p.fl.flaps;
+  const reply=()=>send(c,{t:'mgpts',pts:p.pts,n:F0.length,dead:p.fl.st.dead,f:p.fl.st.f});
+  if(from<0||from>F0.length||arr.length>400)return reply();
+  let prev=F0.length?F0[F0.length-1]:-1;const add=[];for(let i=F0.length-from;i<arr.length;i++){const v=arr[i];if(!Number.isInteger(v)||v<0||v>f||v<prev)return reply();add.push(v);prev=v}
+  if(p.fl.st.dead)return reply();
+  for(const v of add)F0.push(v);flRun(g.gaps,p.fl.st,F0,f);p.pts=p.fl.st.score;p.at=now;reply();
+  if(now>g.t0&&[...g.players.values()].every(x=>x.fl&&x.fl.st.dead)){clearTimeout(mgTimer);mgTimer=setTimeout(()=>mgEnd(false),1500)}},
+ setmgc(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t||t.u.owner||db.users[t.u.name]!==t.u)return;if(m.on)t.u.mgc=true;else delete t.u.mgc;save();if(t.c){send(t.c,{t:'me',me:me(t.c)});send(t.c,mgMsg(t.c))}lobby();flash(c,(m.on?'Minigame Creator granted to ':'Minigame Creator revoked from ')+t.u.name,'ok')},
+ mgcreate(c,m){if(!c.acct||!(c.u?.owner||c.u?.mgc))return;
   if(mg)return flash(c,'A minigame is already live','warn');
   if(evt||Date.now()<evtCool)return flash(c,'A live event is running. Try again in a bit.','warn');
-  const mode=String(m.mode||''),diff=String(m.diff||'');if(!MG_MODES[mode]||!MG_DIFF[diff])return flash(c,'Pick a mode and a difficulty','bad');
+  const mode=String(m.mode||''),diff=MG_MODES[mode]&&MG_MODES[mode].nodiff?'normal':String(m.diff||'');if(!MG_MODES[mode]||!MG_DIFF[diff])return flash(c,'Pick a mode and a difficulty','bad');
   const secs=Math.floor(+m.secs);if(!(secs>=MG_MIN&&secs<=MG_MAX))return flash(c,'Duration: '+MG_MIN+' seconds to '+MG_MAX/60+' minutes','bad');
   const rw=rwNorm(m.reward);if(!rw)return flash(c,'Choose a prize (XP, a limited color or a multiplier)','bad');
-  const t0=Date.now()+MG_READY;mg={id:Date.now(),by:dn(c.u),mode,diff,secs,rw,t0,endsAt:t0+secs*1000,toks:mgGen(MG_DIFF[diff],secs),players:new Map()};
+  if(!c.u.owner&&(rw.color||rw.mult||rw.xp<1||rw.xp>1000))return flash(c,'Minigame Creators can give 1 to 1000 XP as the prize','bad');
+  const t0=Date.now()+MG_READY;mg={id:Date.now(),by:dn(c.u),byName:c.u.name,mode,diff,secs,rw,t0,endsAt:t0+secs*1000,toks:mode==='flappy'?[]:mgGen(MG_DIFF[diff],secs),gaps:mode==='flappy'?flGaps(secs):null,players:new Map()};
   evtCool=Math.max(evtCool,mg.endsAt+5000);mgTimer=setTimeout(()=>mgEnd(false),MG_READY+secs*1000+600);mgPush();flash(c,'Minigame started!','ok');
-  for(const x of online.values())send(x,{t:'announce',text:'🎮 Live Minigame: '+MG_MODES[mode].name+' ('+MG_DIFF[diff].name+')! Prize: '+rwText(rw)+'. Tap Live Minigames to join!',from:dn(c.u)})},
- mgcancel(c){if(!c.u?.owner||!c.acct||!mg)return;mgEnd(true)},
- mgjoin(c){if(!c.acct)return flash(c,'Sign up for an account to play minigames','bad');if(c.u.owner)return flash(c,'The owner cannot play minigames','warn');
+  for(const x of online.values())send(x,{t:'announce',text:'🎮 Live Minigame: '+MG_MODES[mode].name+(MG_MODES[mode].nodiff?'':' ('+MG_DIFF[diff].name+')')+'! Prize: '+rwText(rw)+'. Tap Live Minigames to join!',from:dn(c.u)})},
+ mgcancel(c){if(!c.acct||!mg||!(c.u.owner||c.u.name===mg.byName))return;mgEnd(true)},
+ mgjoin(c){if(!c.acct)return flash(c,'Sign up for an account to play minigames','bad');if(c.u.owner||(mg&&c.u.name===mg.byName))return flash(c,'You cannot play a minigame you created','warn');
   if(!mg||mg.endsAt-Date.now()<3000)return flash(c,'No minigame is live right now','warn');
-  let p=mg.players.get(c.u.name);if(!p){p={pts:0,clicked:new Set(),at:0,last:0,toks:mg.toks.map(k=>[k[0],+(5+Math.random()*88).toFixed(1),+(14+Math.random()*72).toFixed(1),k[3]])};mg.players.set(c.u.name,p)}send(c,mgStartMsg(mg,p))},
- mgclick(c,m){const g=mg;if(!g||!c.acct||c.u.owner)return;const p=g.players.get(c.u.name);if(!p)return;const now=Date.now(),el=now-g.t0;if(el<0||now>g.endsAt+400)return;if(now-p.last<40)return;
+  let p=mg.players.get(c.u.name);if(!p&&mg.mode==='flappy'&&Date.now()>mg.t0-300)return flash(c,'This Flappy Bird round already started','warn');if(!p){p={pts:0,clicked:new Set(),at:0,last:0,fl:mg.mode==='flappy'?{flaps:[],st:flNew()}:null,toks:mg.toks.map(k=>[k[0],+(5+Math.random()*88).toFixed(1),+(14+Math.random()*72).toFixed(1),k[3]])};mg.players.set(c.u.name,p)}send(c,mgStartMsg(mg,p))},
+ mgclick(c,m){const g=mg;if(!g||g.mode!=='green'||!c.acct||c.u.owner)return;const p=g.players.get(c.u.name);if(!p)return;const now=Date.now(),el=now-g.t0;if(el<0||now>g.endsAt+400)return;if(now-p.last<40)return;
   const id=m.id|0;if(id!==m.id||id<0||id>=p.toks.length||p.clicked.has(id))return;const k=p.toks[id],life=MG_DIFF[g.diff].life;if(el<k[0]-1200||el>k[0]+life+2500)return;
   p.last=now;p.clicked.add(id);p.pts+=k[3]?-1:1;p.at=now;send(c,{t:'mgpts',pts:p.pts,id,r:k[3]})},
  coincodes(c){if(c.u?.owner&&c.acct)send(c,coinMsg())},
