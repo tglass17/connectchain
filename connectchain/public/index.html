@@ -639,7 +639,7 @@ const replyHtml=r=>(r.replies||[]).map(x=>`<p style="background:var(--t5);paddin
 function renderMyReq(m){showReqs=false;const r=m.req,mm=$('menu');mm.style.display='block';
  mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><h3 style="margin:0 0 10px">📝 Request Mod</h3>`+
  (r?`<p><b>Your latest request</b> <small>(${esc(r.status)})</small><br>${esc(r.reason)}</p>${replyHtml(r)}`:'')+
- (m.can?`<textarea id="mrr" maxlength="300" rows="4" placeholder="Why should you be a mod? List Valid Reasons if not banned for 5 mintues if <b>irrelevent</b> (10+ characters)" style="width:100%;font-size:21px;border:4px solid var(--t1);border-radius:12px;padding:10px"></textarea><br><button class="go" onclick="sendReq()">Send request</button>`:`<p>${esc(m.why||'')}</p>`)}
+ (m.can?`<textarea id="mrr" maxlength="300" rows="4" placeholder="Why should you be a mod? List Valid Reasons if not banned for 5 mintues if <bold>irrelevent</bold> (10+ characters)" style="width:100%;font-size:21px;border:4px solid var(--t1);border-radius:12px;padding:10px"></textarea><br><button class="go" onclick="sendReq()">Send request</button>`:`<p>${esc(m.why||'')}</p>`)}
 function sendReq(){send({t:'modreq',reason:$('mrr').value});closeMenu()}
 function openReqs(){showReqs=true;send({t:'modreqs'});if(you.owner)send({t:'ideas'});renderReqs()}
 function renderReqs(){const mm=$('menu'),own=you.owner||you.re;mm.style.display='block';
