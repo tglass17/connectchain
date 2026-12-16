@@ -168,15 +168,16 @@ function codeCoin(c,cn){
  db.codes[code.toLowerCase()]={code,xp:0,max:1,used:[],log:[],by:'Disco Party',at:now,color:col,only:c.u.name,src:'disco'};
  (db.coinlog=db.coinlog||[]).push({code,name:c.u.name,color:col,at:now});if(db.coinlog.length>1000)db.coinlog.shift();
  qProg(c,'event');save();send(c,{t:'codecoin',code,color:db.limcolors[col].name,def:db.limcolors[col]});pushCoinLog()}
-function startEvent(by,kind,how){const bh=kind==='blackhole',st=kind==='stampede',tk=kind==='turkey',ds=kind==='disco',startIn=bh?BH_START:st?ST_START:tk?TK_START:ds?DS_START:EV_START,span=bh?BH_SPAN:st?ST_SPAN:tk?TK_SPAN:ds?DS_SPAN:EV_DUR,coins=[];let t=0,id=0;
+function startEvent(by,kind,how){const li=kind==='lime',bh=kind==='blackhole',st=kind==='stampede',tk=kind==='turkey',ds=kind==='disco',startIn=bh?BH_START:st?ST_START:tk?TK_START:ds?DS_START:EV_START,span=bh?BH_SPAN:st?ST_SPAN:tk?TK_SPAN:ds?DS_SPAN:EV_DUR,coins=[];let t=0,id=0;
  if(ds){const elig=discoPool().length>0;let nc=0;while(t<span){const code=elig&&nc<3&&Math.random()<DS_CODE_P,big=!code&&Math.random()<0.13;if(code)nc++;coins.push({id:id++,t:Math.round(t),big,code,x:5+Math.random()*88,y:14+Math.random()*78,life:code?Math.min(4500,DS_SPAN+3000-Math.round(t)):big?2600:3000});t+=85+Math.random()*60}
   for(let i=0;i<6;i++)coins.push({id:id++,t:Math.round(Math.max(600,(i+.5)*span/6+(Math.random()-.5)*1400)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:2800})}
+ else if(li){while(t<span){const big=Math.random()<0.1,x=5+((t/(span/3))%1)*84+(Math.random()-.5)*8;coins.push({id:id++,t:Math.round(t),big,x:Math.max(3,Math.min(93,x)),y:14+Math.random()*78,life:big?2800:3200});t+=105+Math.random()*60}}
  else while(t<span){const big=Math.random()<(st?0.4:tk?0.22:0.08);coins.push({id:id++,t:Math.round(t),big,x:5+Math.random()*88,y:st?18+Math.random()*72:14+Math.random()*78,life:st?3000:tk?3200:bh?(big?6500:7500):(big?2800:3500)});t+=st?190+Math.random()*100:tk?230+Math.random()*120:(bh?50:170)+Math.random()*(bh?40:90)}
  if(tk){for(let i=0;i<8;i++)coins.push({id:id++,t:Math.round(Math.max(400,(i+.5)*span/8+(Math.random()-.5)*1800)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:3000});for(let i=0;i<5;i++)coins.push({id:id++,t:Math.round(1500+(i+Math.random())*(span-3000)/5),big:true,mega:true,x:10+Math.random()*75,y:18+Math.random()*60,life:3400})}
  if(st)for(let i=0;i<6;i++)coins.push({id:id++,t:Math.round(Math.max(600,(i+.5)*span/6+(Math.random()-.5)*1400)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:2800});
  let nb=coins.filter(c=>c.big).length;while(nb<(st?24:tk||ds?0:4)){const c=coins[Math.random()*coins.length|0];if(!c.big){c.big=true;c.life=bh?6500:st?3000:2800;nb++}}
  const e=evt={id:Date.now(),coinsAt:Date.now()+startIn,coins:new Map(coins.map(c=>[c.id,c])),claims:{}};const total=startIn+span+(bh?7500:st?3000:tk?3400:ds?4600:3500)+1000;evtCool=Date.now()+total+60000;
- const msg={t:'tevent',kind:bh?'blackhole':st?'stampede':tk?'turkey':ds?'disco':'token',by:dn(by),how:how==='bought'?'bought':'spawned',id:e.id,startIn,coins};for(const x of online.values())send(x,msg);
+ const msg={t:'tevent',kind:bh?'blackhole':st?'stampede':tk?'turkey':ds?'disco':li?'lime':'token',by:dn(by),how:how==='bought'?'bought':'spawned',id:e.id,startIn,coins};for(const x of online.values())send(x,msg);
  setTimeout(()=>{if(evt===e)evt=null},total)}
 const RCATS=['player','name','chat','bug','other'];
 const reportList=c=>db.reports.slice(-100).filter(r=>c.u.owner||!r.tmod).map(r=>({id:r.id,by:r.by,byDn:r.byDn,target:r.target,tdn:r.tdn,cat:r.cat,text:r.text,ctx:r.ctx,at:r.at,status:r.status}));
@@ -304,6 +305,7 @@ const LIMSEED=[
 const LIMANIM=['none','flow','shine','pulse','flicker','hue','cane','wshine','drip'];
 function limNorm(d){if(d.kind==='animated'){d.kind='gradient';d.anim='flow'}else if(d.kind==='shine'){d.kind='gradient';d.anim='shine'}if(!LIMANIM.includes(d.anim))d.anim='none';d.speed=Math.min(4,Math.max(.4,+d.speed||1))}
 function limSeed(){db.limcolors=db.limcolors||{};if(!db.xmasSeeded){if(!db.limcolors.l_christmascane)db.limcolors.l_christmascane={id:'l_christmascane',name:'Christmas Cane',kind:'gradient',anim:'cane',speed:1,fx:'snow',glow:'#ff2d2d',stops:['#ff3434','#ffe6e6']};db.xmasSeeded=true;save()}if(!db.dripSeeded){if(!db.limcolors.l_drippingholiday)db.limcolors.l_drippingholiday={id:'l_drippingholiday',name:'Dripping Holiday',kind:'gradient',anim:'drip',speed:1,fx:'snow',drip:true,glow:'#ff2d2d',stops:['#e11d2a','#ffffff']};db.dripSeeded=true;save()}if(db.hanV!==2){db.limcolors.l_hanukkah={id:'l_hanukkah',name:'Hanukkah',kind:'gradient',anim:'wshine',speed:1,fx:'star',candles:true,glow:'#60a5fa',stops:['#1d4ed8','#3b82f6']};db.hanSeeded=true;db.hanV=2;save()}if(!db.limSeeded){for(const d of LIMSEED)if(!db.limcolors[d.id])db.limcolors[d.id]=d;db.limSeeded=true}if(db.limcolors[THX_ID]&&!db.limcolors[THX_ID].glow)db.limcolors[THX_ID].glow='#f97316';
+ if(!db.advSeeded){if(!db.limcolors.l_adventglow)db.limcolors.l_adventglow={id:'l_adventglow',name:'Advent Glow',kind:'gradient',anim:'wshine',speed:1,fx:'snow',glow:'#facc15',stops:['#14532d','#16a34a','#dc2626','#fde047','#16a34a']};db.advSeeded=true;save()}
  if(!db.thxSeeded){if(!db.limcolors[THX_ID])db.limcolors[THX_ID]={id:THX_ID,name:'Harvest Feast',kind:'gradient',anim:'flow',speed:1,fx:'leaves',glow:'#f97316',stops:['#5c3317','#c0392b','#fff5e1','#e67e22','#7b3f00']};db.thx={end:Date.now()+THX_DAYS*864e5};db.thxSeeded=true;save()}
  Object.values(db.limcolors).forEach(limNorm)}
 const hasLim=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(db.limcolors,id);
@@ -322,7 +324,7 @@ function giveReward(name,r){const k=acctName(name),u=k&&db.users[k];if(!u||u.own
  save();const c=find(u.name);if(c&&c.u===u)send(c,{t:'me',me:me(c)});return true}
 /* ---- Live Minigames (only the owner can create them) ---- */
 const MG_DIFF={easy:{name:'Easy',gi:600,ri:3400,life:2800,sz:150},normal:{name:'Normal',gi:650,ri:1000,life:2300,sz:140},hard:{name:'Hard',gi:800,ri:480,life:1800,sz:125},hardcore:{name:'Hardcore',gi:1250,ri:210,life:1500,sz:110}};
-const BUILD=23;
+const BUILD=24;
 const MG_MODES={green:{name:'Green Tokens',icon:'🟢',unit:'points'},flappy:{name:'Flappy Bird',icon:'🐤',unit:'pipes',nodiff:true}},MG_READY=15000,MG_MIN=20,MG_MAX=600;
 /* Flappy Bird: deterministic fixed-step physics. The browser and the server run the SAME maths, and the server replays each player's flaps to get the real score. */
 const FL={W:420,H:640,BX:110,R:12,G:0.42,FLAP:-6.8,SPD:2.6,PW:70,SP:215,GAP:140,P0:430,GR:24};
@@ -349,6 +351,16 @@ function mgEnd(cancel){const g=mg;if(!g)return;mg=null;clearTimeout(mgTimer);if(
  if(!cancel){const h=mgHist();h.push({at:Date.now(),modeName:MG_MODES[g.mode].name,diffName:MG_MODES[g.mode].nodiff?'':MG_DIFF[g.diff].name,unit:MG_MODES[g.mode].unit,secs:g.secs,n:g.players.size,winner:won?dnOf(top.name):'',pts:won?top.pts:0,rw:rwTxt});if(h.length>50)h.splice(0,h.length-50)}
  save();const topList=rank.slice(0,5).map(r=>({dn:dnOf(r.name),pts:r.pts}));
  for(const x of online.values()){const p=x.u&&g.players.get(x.u.name);send(x,{t:'mgend',cancel:!!cancel,winner:won?{dn:dnOf(top.name),pts:top.pts}:null,top:topList,n:g.players.size,rw:rwTxt,unit:MG_MODES[g.mode].unit,modeName:MG_MODES[g.mode].name,diffName:MG_MODES[g.mode].nodiff?'':MG_DIFF[g.diff].name,yours:p?{pts:p.pts,rank:rank.findIndex(r=>r.name===x.u.name)+1}:null});send(x,mgMsg(x))}}
+// ---- Advent Calendar: 10 boxes (Dec 16-24 + Christmas), one claim per box, items kept in u.ad ----
+const AD_START=Date.parse(process.env.AD_START||'2026-12-16T05:00:00Z'),AD_DAY=864e5,AD_BOXES=10,AD_END=Date.parse(process.env.AD_END||'2026-12-26T05:00:00Z'),AD_COL='l_christmascane',AD_XP=5000,AD_CANE_P=+process.env.AD_CANE_P||0.005;
+const AD_ITEMS=['code','hole','lime'],AD_PRIZES=['code','xp','hole'],AD_W=[25,40,35];
+const adCol=()=>hasLim(db.adCol)?db.adCol:hasLim('l_adventglow')?'l_adventglow':AD_COL;
+const adData=u=>{const a=u.ad=u.ad&&typeof u.ad==='object'?u.ad:{};a.d=Array.isArray(a.d)?a.d:[];a.p=a.p&&typeof a.p==='object'?a.p:{};a.inv=a.inv&&typeof a.inv==='object'?a.inv:{};return a};
+function adColInfo(c){const id=adCol(),d=db.limcolors[id]||{};const r={id,name:d.name||'Limited color'};if(c.u&&c.u.owner)r.list=Object.values(db.limcolors).map(x=>({id:x.id,name:x.name}));return r}
+function adMsg(c){const now=Date.now(),u=c.u,a=adData(u),inv={};for(const k of AD_ITEMS)inv[k]=Math.max(0,a.inv[k]|0);const has=AD_ITEMS.some(k=>inv[k]>0);
+ if(now>=AD_END)return{t:'ad',state:has?'prizes':'over',inv,owner:!!u.owner,acct:!!c.acct,got:a.p,col:adColInfo(c)};
+ const open=now<AD_START?0:Math.min(AD_BOXES,Math.floor((now-AD_START)/AD_DAY)+1);
+ return{t:'ad',state:open?'on':'soon',open,boxes:AD_BOXES,left:Math.max(1,Math.ceil((AD_END-now)/AD_DAY)),got:u.owner?{}:a.p,inv,acct:!!c.acct,owner:!!u.owner,col:adColInfo(c)}}
 // ---- Hanukkah event: 8 days, one wheel spin per day, prizes kept in u.hk ----
 const HK_START=Date.parse(process.env.HK_START||'2026-12-04T05:00:00Z'),HK_DAYS=8,HK_DAY=864e5,HK_END=Date.parse(process.env.HK_END||'2026-12-12T12:00:00Z'),HK_COL='l_hanukkah',HK_XP=2000;
 const HK_PRIZES=['xp','color','tok','scare','hole','life'],HK_W=[2500,300,1800,1800,1800,1800],HK_ITEMS=['tok','scare','hole','life'];
@@ -653,6 +665,27 @@ const handlers={
   if(c.u.bal<EV_COST||c.u.xp<EV_COST)return flash(c,'You need 10,000 XP to buy a Token Explosion','bad');
   c.u.xp-=EV_COST;c.u.bal-=EV_COST;gain(c.u,-EV_COST);{const k=COLORS.find(x=>x[0]==c.u.color);if(k&&c.u.xp<k[1])c.u.color='white'}if(c.acct)save();send(c,{t:'me',me:me(c)});startEvent(c.u,undefined,'bought')},
  hkget(c){send(c,hkMsg(c))},
+ adget(c){if(c.u)send(c,adMsg(c))},
+ adsetcol(c,m){if(!c.u?.owner||!c.acct)return;const id=String(m.id||'');if(!hasLim(id))return flash(c,'Pick a limited color','bad');db.adCol=id;save();flash(c,'Advent Calendar rare prize is now '+db.limcolors[id].name,'ok');for(const x of online.values())if(x.u)send(x,adMsg(x))},
+ adclaim(c,m){if(!c.u||!c.acct)return flash(c,'Log in to an account to open the Advent Calendar','warn');
+  const now=Date.now();if(now<AD_START)return flash(c,'The Advent Calendar starts on Dec 16!','warn');if(now>=AD_END)return flash(c,'The Advent Calendar is over','warn');
+  const u=c.u,a=adData(u),i=m.i|0,open=Math.min(AD_BOXES,Math.floor((now-AD_START)/AD_DAY)+1);
+  if(i!==m.i||i<0||i>=AD_BOXES)return;if(i>=open)return flash(c,'That box is not open yet','warn');
+  if(!u.owner&&a.d.includes(i))return send(c,adMsg(c));
+  const COL=adCol(),can=hasLim(COL)&&(u.owner||!(u.lim||[]).includes(COL));let k;
+  if(can&&crypto.randomInt(1e6)<AD_CANE_P*1e6)k='cane';else{const tot=AD_W.reduce((x,y)=>x+y,0);let r=crypto.randomInt(tot),j=0;for(;j<AD_W.length-1;j++){if(r<AD_W[j])break;r-=AD_W[j]}k=AD_PRIZES[j]}
+  if(!u.owner){a.d.push(i);a.p[i]=k}
+  if(k==='xp')giveReward(u.name,{xp:AD_XP});else if(k==='cane')giveReward(u.name,{color:COL});else if(AD_ITEMS.includes(k))a.inv[k]=(a.inv[k]|0)+1;
+  save();send(c,{t:'adclaim',i,prize:k,def:k==='cane'?db.limcolors[COL]:undefined,name:k==='cane'?db.limcolors[COL].name:undefined,owner:!!u.owner});send(c,adMsg(c))},
+ aduse(c,m){if(!c.u||!c.acct)return;const k=String(m.k),u=c.u,a=adData(u);if(!AD_ITEMS.includes(k)||(a.inv[k]|0)<1)return flash(c,'You do not have that prize','bad');
+  const done=()=>{a.inv[k]=Math.max(0,(a.inv[k]|0)-1);save();send(c,adMsg(c))};
+  if(k==='hole'||k==='lime'){if(evt||Date.now()<evtCool)return flash(c,'An event just ran or is running. Try again in a bit.','warn');done();return startEvent(u,k==='hole'?'blackhole':'lime','spawned')}
+  const raw=String(m.code||'').trim(),xp=Math.floor(+m.xp),max=Math.floor(+m.max);
+  if(!/^[A-Za-z0-9_-]{3,20}$/.test(raw)||raw.toLowerCase()==='__proto__')return flash(c,'Code: 3-20 letters, numbers, _ or -','bad');
+  if(!(xp>=1&&xp<=CODE_MAXXP))return flash(c,'XP must be 1 to '+CODE_MAXXP,'bad');if(!(max>=1&&max<=100))return flash(c,'People who can redeem: 1 to 100','bad');
+  const lk=raw.toLowerCase();if(hasCode(lk))return flash(c,'That code already exists','bad');
+  db.codes[lk]={code:raw,xp,max,used:[],log:[],by:u.name,at:Date.now(),src:'advent'};done();pushCodes();
+  for(const x of online.values())send(x,{t:'announce',text:'🎄 New code: '+raw+' — gives '+xp+' XP to the first '+max+' '+(max===1?'person':'people')+'! Redeem it in 🎟️ Redeem.',from:dn(u)});flash(c,'Code "'+raw+'" created and announced! 🎄','ok')},
  hkspin(c){if(!c.u||!c.acct)return flash(c,'Log in to an account to spin the wheel','warn');
   const now=Date.now();if(now<HK_START)return flash(c,'The Hanukkah event starts tomorrow!','warn');if(now>=HK_END)return flash(c,'The Hanukkah event is over','warn');
   const u=c.u,h=hkData(u),d=Math.floor((now-HK_START)/HK_DAY);
