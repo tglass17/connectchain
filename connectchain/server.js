@@ -146,7 +146,7 @@ function pushFriends(names){for(const x of online.values())if(x.acct&&x.u&&names
 function makeFriends(a,b){for(const[u,o]of[[a,b],[b,a]]){u.friends=u.friends||[];if(!hasF(u,o.name))u.friends.push(o.name);u.fin=(u.fin||[]).filter(x=>lc(x)!=lc(o.name));u.fout=(u.fout||[]).filter(x=>lc(x)!=lc(o.name))}}
 const evLeft=u=>u.lev?Math.max(0,u.lev.limit-(u.evUsed&&u.evUsed.d===ymd()?u.evUsed.n:0)):0;
 const liveStatus=c=>({t:'liveev',on:!!c.u.lev,limit:c.u.lev?c.u.lev.limit:0,left:evLeft(c.u)});
-let evt=null,evtCool=0;const evPend=new Map();const EV_START=4000,EV_DUR=15000,EV_COST=10000,BH_START=6800,BH_SPAN=3500,ST_START=1500,ST_SPAN=20500,TK_START=10600,TK_SPAN=27000,DS_START=1500,DS_SPAN=35500,DS_CODE_P=Math.min(1,+process.env.DISCO_CODE_P||0.005);
+let evt=null,evtCool=0;const evPend=new Map();const EV_START=4000,EV_DUR=15000,EV_COST=10000,BH_START=6800,BH_SPAN=3500,ST_START=1500,ST_SPAN=20500,TK_START=10600,TK_SPAN=27000,DS_START=1500,DS_SPAN=35500,DS_CODE_P=Math.min(1,+process.env.DISCO_CODE_P||0.005),NC_START=4800,NC_SPAN=35200,NC_XMAS=+process.env.NC_XMAS||5;
 /* ---- Disco Party: Code Coins (each one makes a one-use redeem code for a random limited color; holiday colors are never given) ---- */
 const DISCO_HOL=new Set(['l_christmascane','l_hanukkah','l_drippingholiday',THX_ID]),HOLRX=/christmas|xmas|hanukkah|holiday|harvest|thanksgiving|halloween|easter|valentine|new ?year|diwali|kwanzaa|patrick|independence/i;
 const discoBase=()=>Object.values(db.limcolors||{}).filter(d=>d&&d.id&&!DISCO_HOL.has(d.id)&&!HOLRX.test(d.name||'')).map(d=>d.id);
@@ -168,16 +168,19 @@ function codeCoin(c,cn){
  db.codes[code.toLowerCase()]={code,xp:0,max:1,used:[],log:[],by:'Disco Party',at:now,color:col,only:c.u.name,src:'disco'};
  (db.coinlog=db.coinlog||[]).push({code,name:c.u.name,color:col,at:now});if(db.coinlog.length>1000)db.coinlog.shift();
  qProg(c,'event');save();send(c,{t:'codecoin',code,color:db.limcolors[col].name,def:db.limcolors[col]});pushCoinLog()}
-function startEvent(by,kind,how){const li=kind==='lime',bh=kind==='blackhole',st=kind==='stampede',tk=kind==='turkey',ds=kind==='disco',startIn=bh?BH_START:st?ST_START:tk?TK_START:ds?DS_START:EV_START,span=bh?BH_SPAN:st?ST_SPAN:tk?TK_SPAN:ds?DS_SPAN:EV_DUR,coins=[];let t=0,id=0;
+function startEvent(by,kind,how){const nc=kind==='nutcracker',li=kind==='lime',bh=kind==='blackhole',st=kind==='stampede',tk=kind==='turkey',ds=kind==='disco',startIn=nc?NC_START:bh?BH_START:st?ST_START:tk?TK_START:ds?DS_START:EV_START,span=nc?NC_SPAN:bh?BH_SPAN:st?ST_SPAN:tk?TK_SPAN:ds?DS_SPAN:EV_DUR,coins=[];let t=0,id=0;
  if(ds){const elig=discoPool().length>0;let nc=0;while(t<span){const code=elig&&nc<3&&Math.random()<DS_CODE_P,big=!code&&Math.random()<0.13;if(code)nc++;coins.push({id:id++,t:Math.round(t),big,code,x:5+Math.random()*88,y:14+Math.random()*78,life:code?Math.min(4500,DS_SPAN+3000-Math.round(t)):big?2600:3000});t+=85+Math.random()*60}
   for(let i=0;i<6;i++)coins.push({id:id++,t:Math.round(Math.max(600,(i+.5)*span/6+(Math.random()-.5)*1400)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:2800})}
+ else if(nc){while(t<span){const big=Math.random()<0.13;coins.push({id:id++,t:Math.round(t),big,x:5+Math.random()*88,y:14+Math.random()*78,life:big?2600:3000});t+=90+Math.random()*60}
+  for(let i=0;i<6;i++)coins.push({id:id++,t:Math.round(Math.max(600,(i+.5)*span/6+(Math.random()-.5)*1400)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:2800});
+  for(let i=0;i<NC_XMAS;i++)coins.push({id:id++,t:Math.round(1800+(i+Math.random()*.8)*(span-5200)/NC_XMAS),big:true,xmas:true,x:10+Math.random()*76,y:18+Math.random()*60,life:3600})}
  else if(li){while(t<span){const big=Math.random()<0.1,x=5+((t/(span/3))%1)*84+(Math.random()-.5)*8;coins.push({id:id++,t:Math.round(t),big,x:Math.max(3,Math.min(93,x)),y:14+Math.random()*78,life:big?2800:3200});t+=105+Math.random()*60}}
  else while(t<span){const big=Math.random()<(st?0.4:tk?0.22:0.08);coins.push({id:id++,t:Math.round(t),big,x:5+Math.random()*88,y:st?18+Math.random()*72:14+Math.random()*78,life:st?3000:tk?3200:bh?(big?6500:7500):(big?2800:3500)});t+=st?190+Math.random()*100:tk?230+Math.random()*120:(bh?50:170)+Math.random()*(bh?40:90)}
  if(tk){for(let i=0;i<8;i++)coins.push({id:id++,t:Math.round(Math.max(400,(i+.5)*span/8+(Math.random()-.5)*1800)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:3000});for(let i=0;i<5;i++)coins.push({id:id++,t:Math.round(1500+(i+Math.random())*(span-3000)/5),big:true,mega:true,x:10+Math.random()*75,y:18+Math.random()*60,life:3400})}
  if(st)for(let i=0;i<6;i++)coins.push({id:id++,t:Math.round(Math.max(600,(i+.5)*span/6+(Math.random()-.5)*1400)),big:false,inv:true,x:8+Math.random()*82,y:20+Math.random()*66,life:2800});
- let nb=coins.filter(c=>c.big).length;while(nb<(st?24:tk||ds?0:4)){const c=coins[Math.random()*coins.length|0];if(!c.big){c.big=true;c.life=bh?6500:st?3000:2800;nb++}}
- const e=evt={id:Date.now(),coinsAt:Date.now()+startIn,coins:new Map(coins.map(c=>[c.id,c])),claims:{}};const total=startIn+span+(bh?7500:st?3000:tk?3400:ds?4600:3500)+1000;evtCool=Date.now()+total+60000;
- const msg={t:'tevent',kind:bh?'blackhole':st?'stampede':tk?'turkey':ds?'disco':li?'lime':'token',by:dn(by),how:how==='bought'?'bought':'spawned',id:e.id,startIn,coins};for(const x of online.values())send(x,msg);
+ let nb=coins.filter(c=>c.big).length;while(nb<(st?24:tk||ds||nc?0:4)){const c=coins[Math.random()*coins.length|0];if(!c.big){c.big=true;c.life=bh?6500:st?3000:2800;nb++}}
+ const e=evt={id:Date.now(),coinsAt:Date.now()+startIn,coins:new Map(coins.map(c=>[c.id,c])),claims:{}};const total=startIn+span+(bh?7500:st?3000:tk?3400:ds||nc?4600:3500)+1000;evtCool=Date.now()+total+60000;
+ const msg={t:'tevent',kind:bh?'blackhole':st?'stampede':tk?'turkey':ds?'disco':nc?'nutcracker':li?'lime':'token',by:dn(by),how:how==='bought'?'bought':'spawned',id:e.id,startIn,coins};for(const x of online.values())send(x,msg);
  setTimeout(()=>{if(evt===e)evt=null},total)}
 const RCATS=['player','name','chat','bug','other'];
 const reportList=c=>db.reports.slice(-100).filter(r=>c.u.owner||!r.tmod).map(r=>({id:r.id,by:r.by,byDn:r.byDn,target:r.target,tdn:r.tdn,cat:r.cat,text:r.text,ctx:r.ctx,at:r.at,status:r.status}));
@@ -353,7 +356,15 @@ function mgEnd(cancel){const g=mg;if(!g)return;mg=null;clearTimeout(mgTimer);if(
  for(const x of online.values()){const p=x.u&&g.players.get(x.u.name);send(x,{t:'mgend',cancel:!!cancel,winner:won?{dn:dnOf(top.name),pts:top.pts}:null,top:topList,n:g.players.size,rw:rwTxt,unit:MG_MODES[g.mode].unit,modeName:MG_MODES[g.mode].name,diffName:MG_MODES[g.mode].nodiff?'':MG_DIFF[g.diff].name,yours:p?{pts:p.pts,rank:rank.findIndex(r=>r.name===x.u.name)+1}:null});send(x,mgMsg(x))}}
 // ---- Advent Calendar: 10 boxes (Dec 16-24 + Christmas), one claim per box, items kept in u.ad ----
 const AD_START=Date.parse(process.env.AD_START||'2026-12-16T05:00:00Z'),AD_DAY=864e5,AD_BOXES=10,AD_END=Date.parse(process.env.AD_END||'2026-12-26T05:00:00Z'),AD_COL='l_christmascane',AD_XP=5000,AD_CANE_P=+process.env.AD_CANE_P||0.005;
-const AD_ITEMS=['code','hole','lime'],AD_PRIZES=['code','xp','hole'],AD_W=[25,40,35];
+const AD_ITEMS=['code','hole','lime','box','exp'],AD_PRIZES=['code','xp','hole'],AD_W=[25,40,35];
+function adGive(c,i){const u=c.u,a=adData(u),COL=adCol(),can=hasLim(COL)&&(u.owner||!(u.lim||[]).includes(COL));let k;
+ if(can&&crypto.randomInt(1e6)<AD_CANE_P*1e6)k='cane';else{const tot=AD_W.reduce((x,y)=>x+y,0);let r=crypto.randomInt(tot),j=0;for(;j<AD_W.length-1;j++){if(r<AD_W[j])break;r-=AD_W[j]}k=AD_PRIZES[j]}
+ if(!u.owner&&i>=0)a.p[i]=k;
+ if(k==='xp')giveReward(u.name,{xp:AD_XP});else if(k==='cane')giveReward(u.name,{color:COL});else if(AD_ITEMS.includes(k)&&!u.owner)a.inv[k]=(a.inv[k]|0)+1;
+ save();send(c,{t:'adclaim',i,prize:k,def:k==='cane'?db.limcolors[COL]:undefined,name:k==='cane'?db.limcolors[COL].name:undefined,owner:!!u.owner});send(c,adMsg(c))}
+function xmasCoin(c,cn){qProg(c,'event');const k=Math.random()<.5?'box':'exp';
+ if(!c.acct||c.u.owner){if(!c.acct)addXp(c,100);return send(c,{t:'coinok',id:cn.id,xp:c.acct?0:100,big:true,xmas:c.u.owner?k:'xp'})}
+ const a=adData(c.u);a.inv[k]=(a.inv[k]|0)+1;save();send(c,{t:'coinok',id:cn.id,xp:0,big:true,xmas:k});send(c,adMsg(c))}
 const adCol=()=>hasLim(db.adCol)?db.adCol:hasLim('l_adventglow')?'l_adventglow':AD_COL;
 const adData=u=>{const a=u.ad=u.ad&&typeof u.ad==='object'?u.ad:{};a.d=Array.isArray(a.d)?a.d:[];a.p=a.p&&typeof a.p==='object'?a.p:{};a.inv=a.inv&&typeof a.inv==='object'?a.inv:{};return a};
 function adColInfo(c){const id=adCol(),d=db.limcolors[id]||{};const r={id,name:d.name||'Limited color'};if(c.u&&c.u.owner)r.list=Object.values(db.limcolors).map(x=>({id:x.id,name:x.name}));return r}
@@ -648,7 +659,7 @@ const handlers={
  setliveev(c,m){if(!c.u?.owner||!c.acct)return;const u=fuser(m.to);if(!u||u.owner)return flash(c,'Only regular accounts can get live events','bad');
   if(m.on)u.lev={limit:Math.max(1,Math.min(50,Math.floor(+m.limit)||3))};else delete u.lev;save();
   const o=find(u.name);if(o&&o.acct){send(o,{t:'me',me:me(o)});send(o,liveStatus(o))}lobby();flash(c,m.on?'Live events granted ('+u.lev.limit+' per day)':'Live events revoked','ok')},
- spawnevent(c,m){if(!c.u||!c.acct)return;const kind=m.kind==='blackhole'?'blackhole':m.kind==='stampede'?'stampede':m.kind==='turkey'?'turkey':m.kind==='disco'?'disco':'token';
+ spawnevent(c,m){if(!c.u||!c.acct)return;const kind=m.kind==='blackhole'?'blackhole':m.kind==='stampede'?'stampede':m.kind==='turkey'?'turkey':m.kind==='disco'?'disco':m.kind==='nutcracker'?'nutcracker':'token';
   if(c.u.owner){if(evt)return flash(c,'An event is already running','warn');return startEvent(c.u,kind)}
   if(!c.u.lev)return;if(evLeft(c.u)<=0)return flash(c,'You used all '+c.u.lev.limit+' of your events today','warn');if(evt)return flash(c,'An event is already running. Try again in a moment.','warn');
   if(kind==='turkey'){const k=lc(c.u.name),now=Date.now(),p=evPend.get(k);if(p&&now-p.at<30000)return flash(c,'Request already sent. Wait for the owner to answer.','warn');
@@ -672,20 +683,18 @@ const handlers={
   const u=c.u,a=adData(u),i=m.i|0,open=Math.min(AD_BOXES,Math.floor((now-AD_START)/AD_DAY)+1);
   if(i!==m.i||i<0||i>=AD_BOXES)return;if(i>=open)return flash(c,'That box is not open yet','warn');
   if(!u.owner&&a.d.includes(i))return send(c,adMsg(c));
-  const COL=adCol(),can=hasLim(COL)&&(u.owner||!(u.lim||[]).includes(COL));let k;
-  if(can&&crypto.randomInt(1e6)<AD_CANE_P*1e6)k='cane';else{const tot=AD_W.reduce((x,y)=>x+y,0);let r=crypto.randomInt(tot),j=0;for(;j<AD_W.length-1;j++){if(r<AD_W[j])break;r-=AD_W[j]}k=AD_PRIZES[j]}
-  if(!u.owner){a.d.push(i);a.p[i]=k}
-  if(k==='xp')giveReward(u.name,{xp:AD_XP});else if(k==='cane')giveReward(u.name,{color:COL});else if(AD_ITEMS.includes(k))a.inv[k]=(a.inv[k]|0)+1;
-  save();send(c,{t:'adclaim',i,prize:k,def:k==='cane'?db.limcolors[COL]:undefined,name:k==='cane'?db.limcolors[COL].name:undefined,owner:!!u.owner});send(c,adMsg(c))},
+  if(!u.owner){a.d.push(i)}adGive(c,i)},
  aduse(c,m){if(!c.u||!c.acct)return;const k=String(m.k),u=c.u,a=adData(u);if(!AD_ITEMS.includes(k)||(a.inv[k]|0)<1)return flash(c,'You do not have that prize','bad');
   const done=()=>{a.inv[k]=Math.max(0,(a.inv[k]|0)-1);save();send(c,adMsg(c))};
+  if(k==='box'){done();return adGive(c,-1)}
+  if(k==='exp'){if(evt||Date.now()<evtCool)return flash(c,'An event just ran or is running. Try again in a bit.','warn');done();return startEvent(u,'token','spawned')}
   if(k==='hole'||k==='lime'){if(evt||Date.now()<evtCool)return flash(c,'An event just ran or is running. Try again in a bit.','warn');done();return startEvent(u,k==='hole'?'blackhole':'lime','spawned')}
   const raw=String(m.code||'').trim(),xp=Math.floor(+m.xp),max=Math.floor(+m.max);
   if(!/^[A-Za-z0-9_-]{3,20}$/.test(raw)||raw.toLowerCase()==='__proto__')return flash(c,'Code: 3-20 letters, numbers, _ or -','bad');
   if(!(xp>=1&&xp<=CODE_MAXXP))return flash(c,'XP must be 1 to '+CODE_MAXXP,'bad');if(!(max>=1&&max<=100))return flash(c,'People who can redeem: 1 to 100','bad');
   const lk=raw.toLowerCase();if(hasCode(lk))return flash(c,'That code already exists','bad');
   db.codes[lk]={code:raw,xp,max,used:[],log:[],by:u.name,at:Date.now(),src:'advent'};done();pushCodes();
-  for(const x of online.values())send(x,{t:'announce',text:'🎄 New code: '+raw+' — gives '+xp+' XP to the first '+max+' '+(max===1?'person':'people')+'! Redeem it in 🎟️ Redeem.',from:dn(u)});flash(c,'Code "'+raw+'" created and announced! 🎄','ok')},
+  for(const x of online.values())send(x,{t:'announce',text:'New code: '+raw+' — gives '+xp+' XP to the first '+max+' '+(max===1?'person':'people')+'! Redeem it in 🎟️ Redeem.',from:dn(u)});flash(c,'Code "'+raw+'" created and announced! 🎄','ok')},
  hkspin(c){if(!c.u||!c.acct)return flash(c,'Log in to an account to spin the wheel','warn');
   const now=Date.now();if(now<HK_START)return flash(c,'The Hanukkah event starts tomorrow!','warn');if(now>=HK_END)return flash(c,'The Hanukkah event is over','warn');
   const u=c.u,h=hkData(u),d=Math.floor((now-HK_START)/HK_DAY);
@@ -706,7 +715,7 @@ const handlers={
   return flash(c,'Use your extra life during a game (1v1 battle or Multiplayer)','warn')},
  coin(c,m){const e=evt;if(!e||m.ev!==e.id)return;const cn=e.coins.get(m.id|0);if(!cn)return;const now=Date.now()-e.coinsAt;if(now<cn.t-1500||now>cn.t+cn.life+2500)return;
   const k=lc(c.u.name)+(c.acct?'':'#g'),set=e.claims[k]=e.claims[k]||new Set();if(set.has(cn.id)||Date.now()-(c.lastCoin||0)<60)return;c.lastCoin=Date.now();set.add(cn.id);
-  if(cn.code)return codeCoin(c,cn);const xp=cn.mega?500:cn.inv?300:cn.big?100:10;addXp(c,xp);qProg(c,'event');send(c,{t:'coinok',id:cn.id,xp,big:cn.big||!!cn.inv,mega:!!cn.mega})},
+  if(cn.code)return codeCoin(c,cn);if(cn.xmas)return xmasCoin(c,cn);const xp=cn.mega?500:cn.inv?300:cn.big?100:10;addXp(c,xp);qProg(c,'event');send(c,{t:'coinok',id:cn.id,xp,big:cn.big||!!cn.inv,mega:!!cn.mega})},
  findacct(c,m){if(!c.u?.owner||!c.acct)return;const q=lc(String(m.q||'').trim()).slice(0,20);if(!q)return;
   send(c,{t:'acctfound',list:Object.values(db.users).filter(u=>!u.owner&&(lc(u.name).includes(q)||lc(u.display||'').includes(q))).slice(0,8).map(u=>({name:u.name,dn:dn(u),xp:u.xp||0,online:!!find(u.name)}))})},
  resetpw(c,m){if(!c.u?.owner||!c.acct)return;const u=fuser(m.to);if(!u||u.owner)return flash(c,'Only regular accounts can be reset','bad');
