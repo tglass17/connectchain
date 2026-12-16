@@ -675,7 +675,7 @@ const replyHtml=r=>(r.replies||[]).map(x=>`<p style="background:var(--t5);paddin
 function renderMyReq(m){showReqs=false;const r=m.req,mm=$('menu');mm.style.display='block';
  mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><h3 style="margin:0 0 10px">📝 Request Mod</h3>`+
  (r?`<p><b>Your latest request</b> <small>(${esc(r.status)})</small><br>${esc(r.reason)}</p>${replyHtml(r)}`:'')+
- (m.can?`<textarea id="mrr" maxlength="300" rows="4" placeholder="Why should you be a mod? List valid reasons, if not relevant wil result in a 5-10 min ban (10+ characters)" style="width:100%;font-size:21px;border:4px solid var(--t1);border-radius:12px;padding:10px"></textarea><br><button class="go" onclick="sendReq()">Send request</button>`:`<p>${esc(m.why||'')}</p>`)}
+ (m.can?`<textarea id="mrr" maxlength="300" rows="4" placeholder="Why should you be a mod? List valid reasons, if irelevant will result in a 5-10 min ban (10+ characters)" style="width:100%;font-size:21px;border:4px solid var(--t1);border-radius:12px;padding:10px"></textarea><br><button class="go" onclick="sendReq()">Send request</button>`:`<p>${esc(m.why||'')}</p>`)}
 function sendReq(){send({t:'modreq',reason:$('mrr').value});closeMenu()}
 function openReqs(){showReqs=true;send({t:'modreqs'});if(you.owner)send({t:'ideas'});renderReqs()}
 function renderReqs(){const mm=$('menu'),own=you.owner||you.re;mm.style.display='block';
@@ -918,17 +918,20 @@ function nutEvent(m){if(teBusy)return;teBusy=true;coinPos={};
  const th=Math.min(vh*.5,480),tw=add(document.createElement('div'));tw.style.cssText=`position:fixed;left:50%;top:50%;z-index:121;pointer-events:none;transform:translate(-50%,-50%);height:${th}px`;
  const ti=teImg(NC_TREE,'🎄','height:100%;width:auto;display:block;filter:drop-shadow(0 0 18px #22c55e66)');tw.appendChild(ti);
  an(tw,[{transform:'translate(-50%,-160%) scale(.7)',opacity:0},{transform:'translate(-50%,-50%) scale(1.05)',opacity:1,offset:.7},{transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:900,easing:'cubic-bezier(.2,1.2,.4,1)',fill:'forwards'});
- /* nutcrackers on opposite sides, turning diagonally up ~45deg */
- const mkN=side=>{const n=add(document.createElement('img'));n.className='ncn';n.src=NC_NUT;n.alt='';n.draggable=false;n.style[side]='1vw';n.onerror=()=>{const s=add(document.createElement('div'));s.className='ncn';s.textContent='💂';s.style.cssText+=`;${side}:1vw;font-size:30vh;line-height:1`;n.remove();return s};
-  const d=side=='left'?1:-1;an(n,[{transform:'translateY(110%) rotate(0deg)'},{transform:'translateY(0) rotate(0deg)',offset:.35},{transform:`translateY(0) rotate(${d*52}deg)`,offset:.65},{transform:`translateY(0) rotate(${d*40}deg)`,offset:.8},{transform:`translateY(0) rotate(${d*47}deg)`}],{duration:1900,delay:side=='left'?300:480,easing:'ease-out',fill:'forwards'});return n};
- const nl=mkN('left'),nr=mkN('right');
- const nWob=(n,d)=>{if(!n.isConnected)return;an(n,[{transform:`rotate(${d*47}deg)`},{transform:`rotate(${d*43}deg)`},{transform:`rotate(${d*49}deg)`},{transform:`rotate(${d*47}deg)`}],{duration:2600,delay:0,iterations:Infinity,easing:'ease-in-out'})};
- tt(()=>{nWob(nl,1);nWob(nr,-1)},2300);
- /* snowball from the left nutcracker's mouth to the tree */
- tt(()=>{const sb=add(document.createElement('div'));sb.className='ncsn';{const im=new Image();im.alt='';im.draggable=false;im.onerror=()=>{im.remove();sb.classList.add('fb')};im.src=NC_SNOW;sb.appendChild(im)}const sx=Math.min(vw*.2,vh*.3),sy=vh-Math.min(vh*.44,420)*.85,ex=vw/2-20,ey=vh/2-10;sb.style.left=sx+'px';sb.style.top=sy+'px';
-  const a=an(sb,[{transform:'translate(0,0) scale(.6) rotate(0)'},{transform:`translate(${(ex-sx)*.5}px,${(ey-sy)*.5-vh*.16}px) scale(1) rotate(360deg)`,offset:.5},{transform:`translate(${ex-sx}px,${ey-sy}px) scale(1.2) rotate(720deg)`}],{duration:850,easing:'ease-in',fill:'forwards'});
-  a.onfinish=()=>{sb.remove();ncBoom()}},1700);
- const ncBoom=()=>{const cx=vw/2,cy=vh/2,mk=css=>{const d=add(document.createElement('div'));d.style.cssText='position:fixed;pointer-events:none;'+css;return d},big=Math.max(vw,vh);
+ /* nutcrackers spawn in AFTER the snowball hits (see ncBoom): high in the air, slight tilt toward the tree */
+ let nl=null,nr=null;
+ const nutH=Math.min(vh*.34,330);
+ const mkN=(side,delay)=>{const d=side=='left'?1:-1,top=Math.max(8,vh*.12);let n=add(document.createElement('img'));n.className='ncn';n.src=NC_NUT;n.alt='';n.draggable=false;n.style.cssText+=`;${side}:2vw;top:${top}px;bottom:auto;height:${nutH}px;transform-origin:50% 60%;opacity:0`;
+  n.onerror=()=>{const s=add(document.createElement('div'));s.className='ncn';s.textContent='💂';s.style.cssText+=`;${side}:2vw;top:${top}px;bottom:auto;font-size:${nutH*.8}px;line-height:1;height:auto;opacity:0`;an(s,[{opacity:0,transform:'scale(.2)'},{opacity:1,transform:`scale(1) rotate(${d*12}deg)`}],{duration:600,delay,fill:'forwards'});n.remove()};
+  an(n,[{opacity:0,transform:'scale(.1) rotate(0deg)'},{opacity:1,transform:`scale(1.2) rotate(${d*16}deg)`,offset:.55},{opacity:1,transform:`scale(1) rotate(${d*10}deg)`,offset:.8},{opacity:1,transform:`scale(1) rotate(${d*12}deg)`}],{duration:750,delay,easing:'ease-out',fill:'forwards'}).onfinish=()=>{if(!n.isConnected)return;an(n,[{opacity:1,transform:`translateY(0) rotate(${d*11}deg)`},{opacity:1,transform:`translateY(-9px) rotate(${d*13}deg)`},{opacity:1,transform:`translateY(0) rotate(${d*11}deg)`}],{duration:2400,iterations:Infinity,easing:'ease-in-out'})};return n};
+ /* the snowball comes out of nowhere (off-screen left) and hits the tree */
+ tt(()=>{const sb=add(document.createElement('div'));sb.className='ncsn';{const im=new Image();im.alt='';im.draggable=false;im.onerror=()=>{im.remove();sb.classList.add('fb')};im.src=NC_SNOW;sb.appendChild(im)}
+  const sx=-120,sy=vh*.72,ex=vw/2-20,ey=vh/2-10;sb.style.left=sx+'px';sb.style.top=sy+'px';
+  const a=an(sb,[{transform:'translate(0,0) scale(.7) rotate(0)'},{transform:`translate(${(ex-sx)*.5}px,${(ey-sy)*.5-vh*.18}px) scale(1) rotate(360deg)`,offset:.5},{transform:`translate(${ex-sx}px,${ey-sy}px) scale(1.2) rotate(720deg)`}],{duration:900,easing:'ease-in',fill:'forwards'});
+  a.onfinish=()=>{sb.remove();ncBoom()}},1000);
+ const ncBoom=()=>{try{ncAud=new Audio(encodeURI(NC_MUSIC));ncAud.volume=.85;ncAud.loop=true;const p=ncAud.play();if(p&&p.catch)p.catch(()=>{})}catch(e){ncAud=null}
+  nl=mkN('left',500);nr=mkN('right',750);
+  const cx=vw/2,cy=vh/2,mk=css=>{const d=add(document.createElement('div'));d.style.cssText='position:fixed;pointer-events:none;'+css;return d},big=Math.max(vw,vh);
   const cols=['#ef4444','#fff','#22c55e','#fde047'];
   cols.forEach((c,i)=>{const r=mk(`z-index:124;left:${cx-60}px;top:${cy-60}px;width:120px;height:120px;border-radius:50%;border:${9-i}px solid ${c};box-shadow:0 0 36px 8px ${c}aa,inset 0 0 26px ${c}88`);an(r,[{transform:'scale(.1)',opacity:1},{transform:`scale(${big/55})`,opacity:0}],{duration:1700,delay:i*130,easing:'cubic-bezier(.1,.7,.3,1)',fill:'forwards'}).onfinish=()=>r.remove()});
   const fl=mk('inset:0;z-index:125;background:radial-gradient(circle,#fff,#fde68a 40%,#fecaca)');an(fl,[{opacity:0},{opacity:.85,offset:.12},{opacity:0}],{duration:800}).onfinish=()=>fl.remove();
@@ -943,10 +946,9 @@ function nutEvent(m){if(teBusy)return;teBusy=true;coinPos={};
  const snow=()=>{if(ncNodes.length>90)return;const s=NC_SNOWIMG(),sz=12+Math.random()*22;s.style.cssText+=`;position:fixed;z-index:122;pointer-events:none;left:${Math.random()*100}vw;top:-40px;font-size:${sz}px;opacity:.9`;add(s);
   an(s,[{transform:'translate(0,0) rotate(0)'},{transform:`translate(${Math.random()*120-60}px,${vh+60}px) rotate(${Math.random()*360}deg)`}],{duration:4500+Math.random()*3500,easing:'linear'}).onfinish=()=>{s.remove();ncNodes=ncNodes.filter(x=>x!==s)}};
  ncSnowT=setInterval(snow,140);
- try{ncAud=new Audio(encodeURI(NC_MUSIC));ncAud.volume=.85;ncAud.loop=true;const p=ncAud.play();if(p&&p.catch)p.catch(()=>{})}catch(e){ncAud=null}
  m.coins.forEach(c=>tt(()=>spawnCoin(m.id,c),m.startIn+c.t));
  tt(()=>{const a=ncAud;if(!a)return;const v0=a.volume;for(let i=1;i<=10;i++)setTimeout(()=>{try{a.volume=Math.max(0,v0*(1-i/10))}catch(e){}},i*240)},NC_LEN-2600);
- tt(()=>{clearInterval(ncSnowT);[bg,tw,nl,nr].forEach(n=>an(n,[{opacity:1},{opacity:0}],{duration:900,fill:'forwards'}))},NC_LEN-900);
+ tt(()=>{clearInterval(ncSnowT);[bg,tw,nl,nr].filter(Boolean).forEach(n=>an(n,[{opacity:1},{opacity:0}],{duration:900,fill:'forwards'}))},NC_LEN-900);
  tt(()=>{ncStop();$('coins').innerHTML='';teBusy=false},NC_LEN+300)}
 function discoParty(m){if(teBusy)return;teBusy=true;coinPos={};
  const add=n=>{document.body.appendChild(n);dsNodes.push(n);return n},an=(el,k,o)=>{const a=el.animate(k,o);dsAnims.push(a);return a};
