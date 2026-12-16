@@ -113,7 +113,7 @@ function inboxAdd(name,acct,item){const c=find(name);let u=null;if(c&&c.acct===a
  const inb=u.inbox=u.inbox||[];inb.push({id:Date.now()*1000+Math.floor(Math.random()*1000),read:false,at:Date.now(),...item});if(inb.length>50)inb.splice(0,inb.length-50);
  if(acct)save();if(c&&c.acct===acct)send(c,{t:'inbox',unread:inb.filter(x=>!x.read).length,new:item.text})}
 function note(r,text){inboxAdd(r.name,true,{kind:'modreq',text})}
-function onLogin(c){sendRaffles(c);send(c,mgMsg(c));const un=(c.u.inbox||[]).filter(x=>!x.read).length;if(un)send(c,{t:'inbox',unread:un,new:'📬 You have '+un+' new inbox message'+(un>1?'s':'')});if(canView(c))send(c,{t:'modreqs',list:reqList()});if(c.u.owner)send(c,{t:'ideas',list:ideaList()});if(c.acct){pushRooms([c.u.name]);pushFriends([c.u.name])}if(isMod(c))send(c,{t:'reports',list:reportList(c)});if(c.u.lev)send(c,liveStatus(c))}
+function onLogin(c){send(c,{t:'ver',v:BUILD});sendRaffles(c);send(c,mgMsg(c));const un=(c.u.inbox||[]).filter(x=>!x.read).length;if(un)send(c,{t:'inbox',unread:un,new:'📬 You have '+un+' new inbox message'+(un>1?'s':'')});if(canView(c))send(c,{t:'modreqs',list:reqList()});if(c.u.owner)send(c,{t:'ideas',list:ideaList()});if(c.acct){pushRooms([c.u.name]);pushFriends([c.u.name])}if(isMod(c))send(c,{t:'reports',list:reportList(c)});if(c.u.lev)send(c,liveStatus(c))}
 let poll=null,pollT,pollBc;
 const pkey=c=>c.u.name.toLowerCase();
 function pview(own){const counts=poll.opts.map(()=>0);Object.values(poll.votes).forEach(i=>counts[i]++);return{id:poll.id,q:poll.q,opts:poll.opts,counts,total:Object.keys(poll.votes).length,ms:Math.max(0,poll.endsAt-Date.now()),done:poll.done,by:poll.by,...(own&&poll.done?{endedBy:poll.endedBy||''}:{})}}
@@ -322,9 +322,10 @@ function giveReward(name,r){const k=acctName(name),u=k&&db.users[k];if(!u||u.own
  save();const c=find(u.name);if(c&&c.u===u)send(c,{t:'me',me:me(c)});return true}
 /* ---- Live Minigames (only the owner can create them) ---- */
 const MG_DIFF={easy:{name:'Easy',gi:600,ri:3400,life:2800,sz:150},normal:{name:'Normal',gi:650,ri:1000,life:2300,sz:140},hard:{name:'Hard',gi:800,ri:480,life:1800,sz:125},hardcore:{name:'Hardcore',gi:1250,ri:210,life:1500,sz:110}};
+const BUILD=23;
 const MG_MODES={green:{name:'Green Tokens',icon:'🟢',unit:'points'},flappy:{name:'Flappy Bird',icon:'🐤',unit:'pipes',nodiff:true}},MG_READY=15000,MG_MIN=20,MG_MAX=600;
 /* Flappy Bird: deterministic fixed-step physics. The browser and the server run the SAME maths, and the server replays each player's flaps to get the real score. */
-const FL={W:420,H:640,BX:110,R:12,G:0.42,FLAP:-6.8,SPD:2.6,PW:70,SP:215,GAP:170,P0:430,GR:24};
+const FL={W:420,H:640,BX:110,R:12,G:0.42,FLAP:-6.8,SPD:2.6,PW:70,SP:215,GAP:140,P0:430,GR:24};
 function flGaps(secs){const n=Math.ceil((secs*60*FL.SPD+FL.BX+FL.W)/FL.SP)+4,lo=FL.GAP/2+60,hi=FL.H-FL.GAP/2-60,a=[];let y=FL.H/2+(Math.random()-.5)*80;for(let i=0;i<n;i++){a.push(Math.round(y));y+=(Math.random()*2-1)*135;y=Math.max(lo,Math.min(hi,y))}return a}
 function flRun(gaps,st,flaps,toF){if(st.dead)return st;while(st.f<toF){const f=st.f;let fl=false;while(st.fi<flaps.length&&flaps[st.fi]<=f){if(flaps[st.fi]===f)fl=true;st.fi++}
   if(fl){st.vy=FL.FLAP;st.go=true}if(f>=FL.GR)st.go=true;
@@ -432,11 +433,12 @@ const handlers={
   if(!c.u.owner&&(rw.color||rw.mult||rw.xp<1||rw.xp>1000))return flash(c,'Minigame Creators can give 1 to 1000 XP as the prize','bad');
   const t0=Date.now()+MG_READY;mg={id:Date.now(),by:dn(c.u),byName:c.u.name,mode,diff,secs,rw,t0,endsAt:t0+secs*1000,toks:mode==='flappy'?[]:mgGen(MG_DIFF[diff],secs),gaps:mode==='flappy'?flGaps(secs):null,players:new Map()};
   evtCool=Math.max(evtCool,mg.endsAt+5000);mgTimer=setTimeout(()=>mgEnd(false),MG_READY+secs*1000+600);mgPush();flash(c,'Minigame started!','ok');
-  for(const x of online.values())send(x,{t:'announce',text:'🎮 Live Minigame: '+MG_MODES[mode].name+(MG_MODES[mode].nodiff?'':' ('+MG_DIFF[diff].name+')')+'! Prize: '+rwText(rw)+'. Tap Live Minigames to join!',from:dn(c.u)})},
+  for(const x of online.values())send(x,{t:'announce',text:'🎮 Live Minigame: '+MG_MODES[mode].name+(MG_MODES[mode].nodiff?'':' ('+MG_DIFF[diff].name+')')+'! Prize: '+rwText(rw)+'. '+(mode==='flappy'?'Refresh your page first, then tap Live Minigames to join!':'Tap Live Minigames to join!'),from:dn(c.u)})},
  mgcancel(c){if(!c.acct||!mg||!(c.u.owner||c.u.name===mg.byName))return;mgEnd(true)},
- mgjoin(c){if(!c.acct)return flash(c,'Sign up for an account to play minigames','bad');if(c.u.owner||(mg&&c.u.name===mg.byName))return flash(c,'You cannot play a minigame you created','warn');
+ mgjoin(c,m){if(!c.acct)return flash(c,'Sign up for an account to play minigames','bad');if(c.u.owner||(mg&&c.u.name===mg.byName))return flash(c,'You cannot play a minigame you created','warn');
   if(!mg||mg.endsAt-Date.now()<3000)return flash(c,'No minigame is live right now','warn');
-  let p=mg.players.get(c.u.name);if(!p&&mg.mode==='flappy'&&Date.now()>mg.t0-300)return flash(c,'This Flappy Bird round already started','warn');if(!p){p={pts:0,clicked:new Set(),at:0,last:0,fl:mg.mode==='flappy'?{flaps:[],st:flNew()}:null,toks:mg.toks.map(k=>[k[0],+(5+Math.random()*88).toFixed(1),+(14+Math.random()*72).toFixed(1),k[3]])};mg.players.set(c.u.name,p)}send(c,mgStartMsg(mg,p))},
+  if(mg.mode==='flappy'&&!(m.v>=BUILD))return flash(c,'Flappy Bird needs the newest version of the game. Refresh the page (Ctrl+F5, or pull down on phones), then press Join again.','bad');
+ let p=mg.players.get(c.u.name);if(!p&&mg.mode==='flappy'&&Date.now()>mg.t0-300)return flash(c,'This Flappy Bird round already started','warn');if(!p){p={pts:0,clicked:new Set(),at:0,last:0,fl:mg.mode==='flappy'?{flaps:[],st:flNew()}:null,toks:mg.toks.map(k=>[k[0],+(5+Math.random()*88).toFixed(1),+(14+Math.random()*72).toFixed(1),k[3]])};mg.players.set(c.u.name,p)}send(c,mgStartMsg(mg,p))},
  mgclick(c,m){const g=mg;if(!g||g.mode!=='green'||!c.acct||c.u.owner)return;const p=g.players.get(c.u.name);if(!p)return;const now=Date.now(),el=now-g.t0;if(el<0||now>g.endsAt+400)return;if(now-p.last<40)return;
   const id=m.id|0;if(id!==m.id||id<0||id>=p.toks.length||p.clicked.has(id))return;const k=p.toks[id],life=MG_DIFF[g.diff].life;if(el<k[0]-1200||el>k[0]+life+2500)return;
   p.last=now;p.clicked.add(id);p.pts+=k[3]?-1:1;p.at=now;send(c,{t:'mgpts',pts:p.pts,id,r:k[3]})},
