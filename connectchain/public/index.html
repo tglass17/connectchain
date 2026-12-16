@@ -1189,7 +1189,7 @@ function adBtn(){const w=$('adw');if(!w||!ad)return;if(ad.state=='over'){w.style
  $('adban').style.display=pr||soon?'none':'';if(!pr&&!soon)$('adban').textContent=ad.left+' DAY'+(ad.left==1?'':'S')+' TILL GONE';
  $('adbt').textContent=pr?'ADVENT PRIZES':'ADVENT CALENDAR';
  const un=ad.owner?0:Math.max(0,(ad.open||0)-Object.keys(ad.got||{}).length);
- $('adsm').textContent=pr?'The event is over — use your leftover prizes':soon?'Starts Dec 16 — get ready!':un>0?'🎁 '+un+' box'+(un==1?'':'es')+' ready to open!':'Come back tomorrow for the next box'}
+ $('adsm').textContent=pr?'The event is over — use your leftover prizes':soon?' Starts Dec 16 — get ready!':un>0?'🎁 '+un+' box'+(un==1?'':'es')+' ready to open!':'Come back tomorrow for the next box'}
 function adOpen(){if(!you)return toast('Log in or pick a username first','warn');if(!ad)return;let o=$('adov');if(!o){o=document.createElement('div');o.id='adov';o.addEventListener('click',e=>{if(e.target===o)adClose()});document.body.appendChild(o)}o.style.display='block';adRender(true);send({t:'adget'})}
 function adClose(){const o=$('adov');if(o)o.style.display='none'}
 function adRender(force){const o=$('adov');if(!ad||!o||o.style.display=='none')return;const cf=$('adcf');if(!force&&cf&&cf.style.display!='none'&&cf.contains(document.activeElement))return;
