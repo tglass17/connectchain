@@ -442,14 +442,15 @@ function flImgs(){if(!flImg){const m=s=>{const i=new Image();i.src=s;return i};f
 function flPipe(c,img,x,y,len,flip){c.save();c.translate(x,y);if(flip)c.scale(1,-1);
  if(img.complete&&img.naturalWidth){const nw=img.naturalWidth,nh=img.naturalHeight,cs=Math.round(nw*0.47),ch=Math.min(len,FL.PW*cs/nw);c.drawImage(img,0,0,nw,cs,0,0,FL.PW,ch);if(len>ch)c.drawImage(img,0,cs,nw,nh-cs,0,ch-0.5,FL.PW,len-ch+0.5)}
  else{c.fillStyle='#73bf2e';c.fillRect(0,0,FL.PW,len);c.strokeStyle='#543847';c.lineWidth=3;c.strokeRect(0,0,FL.PW,len)}c.restore()}
-function flBegin(m){const l=document.createElement('div');l.id='mgl';l.style.cssText='position:fixed;inset:0;z-index:170;background:#fff;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center';
+function flBegin(m){const l=document.createElement('div');l.id='mgl';l.style.cssText='position:fixed;inset:0;z-index:170;background:#fff;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center';
  l.innerHTML=`<div style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:6px 12px;color:#111;font-weight:800;border-bottom:2px solid #eee;box-sizing:border-box;height:52px"><span>🐤 ${m.modeName}</span><span id="mgtm">--</span><button class="no" onclick="mgLeave()">Leave</button></div><canvas id="flc" style="margin-top:4px;border:2px solid #e5e7eb;border-radius:10px"></canvas><div id="mgcd" style="position:absolute;left:0;right:0;top:34%;text-align:center;font-size:96px;font-weight:900;color:#111;pointer-events:none"></div><div id="fld" style="position:absolute;left:0;right:0;top:36%;text-align:center;color:#111;pointer-events:none;display:none"></div>`;
  document.body.appendChild(l);const cv=$('flc'),cx=cv.getContext('2d'),I=flImgs();
  const S={flappy:true,id:m.id,t0:m.t0,endsAt:m.endsAt,gaps:m.fl.gaps,F:m.fl.F,flaps:m.fl.flaps.slice(),st:flNew(),sent:m.fl.flaps.length,rep:0,final:false,over:false,raf:0,lastRep:0};
  mgG=S;let down=false;
  const flap=()=>{if(S.over||S.st.dead)return;const el=mgSrv()-S.t0;if(el<0||mgSrv()>=S.endsAt)return;const f=S.st.f;if(S.flaps.length&&S.flaps[S.flaps.length-1]>=f)return;S.flaps.push(f)};
  const rep=()=>send({t:'mgfl',from:S.sent,flaps:S.flaps.slice(S.sent,S.sent+400),f:S.st.f,dead:S.st.dead});
- l.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();flap()});
+ let lastT=0;const tap=e=>{if(e.target.closest('button'))return;e.preventDefault();const n=Date.now();if(n-lastT<40)return;lastT=n;flap()};
+ l.addEventListener('pointerdown',tap);l.addEventListener('touchstart',tap,{passive:false});l.addEventListener('mousedown',tap);
  const kd=e=>{if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){e.preventDefault();if(!e.repeat)flap()}};document.addEventListener('keydown',kd);
  S.stop=()=>{cancelAnimationFrame(S.raf);document.removeEventListener('keydown',kd)};
  const draw=()=>{const now=mgSrv(),el=now-S.t0,st=S.st;
@@ -641,7 +642,7 @@ const replyHtml=r=>(r.replies||[]).map(x=>`<p style="background:var(--t5);paddin
 function renderMyReq(m){showReqs=false;const r=m.req,mm=$('menu');mm.style.display='block';
  mm.innerHTML=`<div style="text-align:right"><button class="no" onclick="closeMenu()">✕</button></div><h3 style="margin:0 0 10px">📝 Request Mod</h3>`+
  (r?`<p><b>Your latest request</b> <small>(${esc(r.status)})</small><br>${esc(r.reason)}</p>${replyHtml(r)}`:'')+
- (m.can?`<textarea id="mrr" maxlength="300" rows="4" placeholder="Why should you be a mod? List good reasons, if not relevant you will get a 5 min ban (10+ characters)" style="width:100%;font-size:21px;border:4px solid var(--t1);border-radius:12px;padding:10px"></textarea><br><button class="go" onclick="sendReq()">Send request</button>`:`<p>${esc(m.why||'')}</p>`)}
+ (m.can?`<textarea id="mrr" maxlength="300" rows="4" placeholder="Why should you be a mod? Give reason, and make sure it's relevant or 5 min ban (10+ characters)" style="width:100%;font-size:21px;border:4px solid var(--t1);border-radius:12px;padding:10px"></textarea><br><button class="go" onclick="sendReq()">Send request</button>`:`<p>${esc(m.why||'')}</p>`)}
 function sendReq(){send({t:'modreq',reason:$('mrr').value});closeMenu()}
 function openReqs(){showReqs=true;send({t:'modreqs'});if(you.owner)send({t:'ideas'});renderReqs()}
 function renderReqs(){const mm=$('menu'),own=you.owner||you.re;mm.style.display='block';
