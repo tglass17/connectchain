@@ -210,6 +210,45 @@ function qProg(c,type,n){if(!c||!c.acct||!c.u||c.u.owner||!db.quests.length)retu
 const qCnt=(id)=>Object.keys(((db.qlog||{})[ymd()]||{})[id]||{}).length;
 function qLogDone(u,q){db.qlog=db.qlog||{};const day=ymd(),L=db.qlog[day]=db.qlog[day]||{},m=L[q.id]=L[q.id]||{};if(!m[u.name])m[u.name]={at:Date.now()};const ks=Object.keys(db.qlog).sort();while(ks.length>14)delete db.qlog[ks.shift()]}
 function qXp(u){if(!db.quests||!db.quests.length||u.owner)return;for(const q of db.quests){if(!q.on||q.type!=='xp'||qMine(u,q))continue;const m=((db.qlog||{})[ymd()]||{})[q.id];if(m&&m[u.name])continue;if(roll(u).dx>=q.target){qLogDone(u,q);const c=find(u.name);if(c&&c.u===u){flash(c,'📜 Quest complete: '+qTitle(q)+' — claim your reward!','ok');qSend(c)}}}}
+
+// ---- Game Review: rates every word like a chess engine (Fumble < Botch < Inferior < Decent < Proper < Deluxe < Supreme) ----
+const RV_TIERS=['fumble','botch','inferior','decent','proper','deluxe','supreme'],RV_PTS={fumble:5,botch:28,inferior:40,decent:58,proper:74,deluxe:89,supreme:100};
+const RV_MODEL=process.env.REVIEW_MODEL||'claude-haiku-5-5',rvCache=new Map(),rvX=new Map(),rvSc=new Map();let rvJobs=0;
+const rvCl=x=>Math.max(0,Math.min(1,x));
+async function dmx(q,max){const k=q+'|'+max;if(rvX.has(k))return rvX.get(k);let j=[];try{const r=await fetch('https://api.datamuse.com/words?max='+max+'&md=f&'+q);j=await r.json();if(!Array.isArray(j))j=[]}catch{j=[]}if(rvX.size>3000)rvX.clear();rvX.set(k,j);return j}
+const rvF=o=>{const t=o&&(o.tags||[]).find(x=>String(x).startsWith('f:'));return t?+String(t).slice(2):null};
+async function rvScore(w){if(rvSc.has(w))return rvSc.get(w);
+ const r=await dmx('sp='+encodeURIComponent(w),5),o=r.find(x=>x.word===w),f=rvF(o),z=f==null?2:Math.log10(Math.max(f,.001))+3,R=rvCl((5.8-z)/3),n=(await dm('rel_trg='+w,100)).length,H=rvCl(1-n/70),S=Math.round(100*(.5*R+.5*H));
+ if(rvSc.size>5000)rvSc.clear();rvSc.set(w,S);return S}
+function rvTier(S,Salt){const gap=Salt-S;if(S<16)return'fumble';if(S<55&&Salt>=72&&gap>=32)return'botch';if(S<40&&gap>=14)return'inferior';if(S<45)return'decent';if(S<60)return'proper';if(S<75)return'deluxe';return'supreme'}
+const RV_WHY={fumble:'A very common word with tons of easy replies.',botch:'A much stronger, harder-to-answer word was available.',inferior:'Not bad, but there were better options.',decent:'A normal, safe word.',proper:'A good word that is fairly tricky to answer.',deluxe:'Advanced vocabulary with very few easy replies.',supreme:'Extremely rare and very hard to reply to.'};
+async function rvHeur(mv){const used=new Set(mv.chain||[]),p=mv.p,w=mv.w,S=await rvScore(w);let Salt=S,alt=[];
+ try{const pool=(await dmx('rel_trg='+encodeURIComponent(p),40)).filter(o=>/^[a-z]{3,14}$/.test(o.word)&&!STOPW.has(o.word)&&!used.has(o.word)&&o.word!==w&&!o.word.startsWith(p)&&!p.startsWith(o.word)&&!filter.check(o.word)&&(rvF(o)||0)>0.05).sort((a,b)=>rvF(a)-rvF(b)).slice(0,5);
+  const sc=await Promise.all(pool.map(async o=>[o.word,await rvScore(o.word)]));sc.sort((a,b)=>b[1]-a[1]);if(sc.length){Salt=Math.max(S,sc[0][1]);alt=sc.filter(x=>x[1]>S+8).slice(0,2).map(x=>x[0])}}catch{}
+ const t=rvTier(S,Salt);return{t,why:RV_WHY[t],alt:(t==='botch'||t==='inferior')?alt:[]}}
+const RV_SYS='You are the engine for a word-association game (each player must reply with a word connected to the previous word). Grade ONE played word per line, like a chess engine grades a move. Tiers:\n- fumble: extremely basic and very easy for the opponent to respond to (e.g. cat->dog, water->drink).\n- botch: a missed opportunity: not necessarily bad, but a really strong, hard-to-answer word was clearly available.\n- inferior: not bad but below average; there were better alternatives.\n- decent: okay, normal, nothing special.\n- proper: excellent, pretty good, usually hard to respond to.\n- deluxe: very good, advanced vocabulary, few easy replies.\n- supreme: extremely good, very hard to respond to, very advanced vocabulary (example: cat->korat).\nJudge how clever the word is, how rare/advanced the vocabulary is, and how hard it is to reply to. Reply with ONLY a JSON array, one object per line in order: {"n":<line number>,"t":"<tier>","why":"<max 12 words>","alt":["<up to 2 better words, only for botch or inferior>"]}';
+async function rvAi(items){const body=items.map(m=>m.n+'. "'+m.p+'" -> "'+m.w+'"'+(m.chain&&m.chain.length>1?'  (earlier this round: '+m.chain.slice(0,-1).slice(-6).join(', ')+')':'')).join('\n');
+ const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':KEY,'anthropic-version':'2023-06-01'},body:JSON.stringify({model:RV_MODEL,max_tokens:Math.min(8000,120+items.length*70),system:RV_SYS,messages:[{role:'user',content:body}]})});
+ const j=await r.json(),t=j.content&&j.content[0]&&j.content[0].text;if(!t)throw new Error('no answer');const a=t.match(/\[[\s\S]*\]/);if(!a)throw new Error('bad format');const arr=JSON.parse(a[0]),out=new Map();
+ for(const o of arr){if(!o||!RV_TIERS.includes(String(o.t).toLowerCase()))continue;const t2=String(o.t).toLowerCase();out.set(+o.n,{t:t2,why:String(o.why||RV_WHY[t2]).slice(0,100),alt:(t2==='botch'||t2==='inferior')&&Array.isArray(o.alt)?o.alt.map(x=>String(x).toLowerCase()).filter(x=>/^[a-z]{3,16}$/.test(x)&&!filter.check(x)).slice(0,2):[]})}
+ return out}
+function rvFlatten(x){const nm=x.names||[],out=[];let cur=null,round=0,chain=[];
+ const nameOf=by=>x.k==='battle'?(nm[by]||'?'):x.k==='endless'?(by==='bot'?'🤖 Bot':'You'):String(by),mineOf=by=>x.k==='battle'?by===x.me:x.k==='endless'?by!=='bot':by===x.me;
+ for(const ev of x.hist||[]){
+  if(ev.k==='r'){cur=ev.w;round++;chain=[ev.w];out.push({k:'r',w:ev.w,round})}
+  else if(ev.k==='w'){out.push({k:'w',w:ev.w,p:cur,by:nameOf(ev.by),mine:mineOf(ev.by),round,chain:chain.slice()});cur=ev.w;chain.push(ev.w)}
+  else if(ev.k==='x')out.push({k:'x',w:ev.w||'',p:cur,by:nameOf(ev.by),mine:mineOf(ev.by),round,msg:ev.msg||''});
+  else if(ev.k==='s')out.push({k:'s',round})}
+ return out}
+async function rvBuild(x){const moves=rvFlatten(x),W=moves.filter(m=>m.k==='w'&&m.p).slice(0,120);W.forEach((m,i)=>m.n=i+1);const res=new Map();let ai=false;
+ if(KEY&&W.length){const B=[];for(let i=0;i<W.length;i+=30)B.push(W.slice(i,i+30));
+  await Promise.all(B.map(async b=>{try{const r=await rvAi(b);for(const [n,v] of r)res.set(n,v);ai=true}catch(e){console.log('review AI failed, using word stats:',e.message)}}))}
+ const todo=W.filter(m=>!res.has(m.n));for(let i=0;i<todo.length;i+=4)await Promise.all(todo.slice(i,i+4).map(async m=>{try{res.set(m.n,await rvHeur(m))}catch{}}));
+ const sum={};
+ for(const m of moves){delete m.chain;if(m.k!=='w')continue;const v=res.get(m.n);if(v){m.t=v.t;m.s=RV_PTS[v.t];m.why=v.why;if(v.alt&&v.alt.length)m.alt=v.alt}delete m.n;
+  const q=sum[m.by]=sum[m.by]||{mine:m.mine,c:{},n:0,pts:0};if(m.t){q.c[m.t]=(q.c[m.t]||0)+1;q.n++;q.pts+=m.s}}
+ for(const q of Object.values(sum)){q.acc=q.n?Math.round(q.pts/q.n):0;delete q.pts}
+ return{moves,sum,ai}}
 function logGame(u,e){if(!u)return;if(e.hist&&e.hist.length>150)e.hist=e.hist.slice(-150);u.log=u.log||[];u.log.unshift({at:Date.now(),...e});if(u.log.length>100)u.log.length=100;for(let i=25;i<u.log.length;i++)delete u.log[i].hist;if(db.users[u.name]===u)save()}
 const pushQuests=()=>{for(const x of online.values())if(x.u){x.qAt=0;send(x,qView(x))}};
 /* ---- clans ---- */
@@ -331,7 +370,7 @@ function giveReward(name,r){const k=acctName(name),u=k&&db.users[k];if(!u||u.own
  save();const c=find(u.name);if(c&&c.u===u)send(c,{t:'me',me:me(c)});return true}
 /* ---- Live Minigames (only the owner can create them) ---- */
 const MG_DIFF={easy:{name:'Easy',gi:600,ri:3400,life:2800,sz:150},normal:{name:'Normal',gi:650,ri:1000,life:2300,sz:140},hard:{name:'Hard',gi:800,ri:480,life:1800,sz:125},hardcore:{name:'Hardcore',gi:1250,ri:210,life:1500,sz:110}};
-const BUILD=24;
+const BUILD=25;
 const MG_MODES={green:{name:'Green Tokens',icon:'🟢',unit:'points'},flappy:{name:'Flappy Bird',icon:'🐤',unit:'pipes',nodiff:true}},MG_READY=15000,MG_MIN=20,MG_MAX=600;
 /* Flappy Bird: deterministic fixed-step physics. The browser and the server run the SAME maths, and the server replays each player's flaps to get the real score. */
 const FL={W:420,H:640,BX:110,R:12,G:0.42,FLAP:-6.8,SPD:2.6,PW:70,SP:215,GAP:140,P0:430,GR:24};
@@ -608,6 +647,13 @@ const handlers={
   d.c.push(q.id);qLogDone(c.u,q);db.qlog[ymd()][q.id][c.u.name].claimed=Date.now();{const ow=db.users[q.byu||''],rw=ow&&ow.owner?q.reward:{xp:Math.min(5000,q.reward.xp||0),color:'',mult:0};giveReward(c.u.name,rw)}save();flash(c,'🎁 Quest reward: '+rwText(q.reward),'ok');qSend(c)},
  setqmod(c,m){if(!c.u?.owner||!c.acct)return;const t=target(m.to);if(!t||t.u.owner||db.users[t.u.name]!==t.u)return;t.u.qmod=!!m.on;save();flash(c,dn(t.u)+(t.u.qmod?' can now moderate Daily Quests':' is no longer a quest moderator'),'ok');const x=find(t.u.name);if(x&&x.u===t.u){send(x,{t:'me',me:me(x)});if(t.u.qmod)flash(x,'You can now moderate Daily Quests!','ok');qSend(x)}},
  logs(c){if(c.u)send(c,{t:'logs',list:c.u.log||[],acct:!!c.acct})},
+ async review(c,m){if(!c.u)return;const L=c.u.log||[],ago=m&&+m.ago,x=m&&m.at?L.find(e=>e.at===+m.at):L.find(e=>e.hist&&e.hist.length>1&&!(ago>=0&&Date.now()-e.at>ago+20000));
+  if(!x||!x.hist||x.hist.length<2||!x.hist.some(e=>e.k==='w'||e.k==='x'))return flash(c,'This game can not be reviewed (only your last 25 games are kept)','warn');
+  const key=c.u.name+'|'+x.at;let rev=rvCache.get(key);
+  if(!rev){if(c.rvBusy)return;if(rvJobs>=3)return flash(c,'Game Review is busy. Try again in a few seconds.','warn');c.rvBusy=true;rvJobs++;
+   try{rev=await rvBuild(x);if(rvCache.size>300)rvCache.delete(rvCache.keys().next().value);rvCache.set(key,rev)}catch(e){console.log('review failed',e.message);flash(c,'Could not build the review. Try again.','bad')}finally{c.rvBusy=false;rvJobs--}
+   if(!rev)return}
+  send(c,{t:'review',at:x.at,k:x.k,res:x.res,names:x.names||[],me:x.me,opp:x.opp||'',mega:!!x.mega,name:x.name||'',words:x.words,secs:x.secs,rev})},
  questwho(c,m){if(!canQ(c))return;const q=db.quests.find(x=>x.id===m.id);if(!q)return;const ql=db.qlog||{},today=ymd(),day=ql[m.day]?String(m.day):today,ent=((ql[day]||{})[q.id])||{};
   const days=Object.keys(ql).filter(d=>ql[d][q.id]&&Object.keys(ql[d][q.id]).length).sort().reverse();if(!days.includes(today))days.unshift(today);
   let inprog=0;if(day===today)for(const u of Object.values(db.users)){if(u.owner||ent[u.name])continue;const pr=q.type==='xp'?roll(u).dx:(u.qd&&u.qd.d===today?(u.qd.p[q.id]||0):0);if(pr>0)inprog++}
