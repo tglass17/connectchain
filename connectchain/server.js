@@ -121,11 +121,15 @@ function sendPoll(c){if(!poll||!c.u)return;send(c,{t:'poll',poll:pview(!!c.u.own
 function bcPoll(){for(const x of online.values())sendPoll(x)}
 function endPoll(){if(!poll||poll.done)return;poll.done=true;clearTimeout(pollT);bcPoll()}
 const ENDCAP=500,ENDWORD=5,ENDBONUS=5,startWord=()=>nextWord();
-const esend=(c,msg)=>{const e=c.end;send(c,{t:'end',chain:e.chain,words:e.words,streak:e.streak,turn:e.turn,msg})};
+const CLK=[20,19,17,15,12,9,7,5],clkSecs=r=>CLK[Math.min(r|0,CLK.length-1)];
+function clockOut(c,e){if(c.end!==e||e.turn!=='you')return;e.timeout=true;finishEnd(c,true)}
+const esend=(c,msg)=>{const e=c.end;let clk;
+ if(e.clock){clearTimeout(e.tm);if(e.turn==='you'){if(!(e.keep&&e.dl>Date.now())){e.secs=clkSecs(e.round);e.dl=Date.now()+e.secs*1000}e.keep=false;e.tm=setTimeout(()=>clockOut(c,e),Math.max(0,e.dl-Date.now())+450);clk={secs:e.secs,left:Math.max(0,e.dl-Date.now()),round:e.round+1}}else clk={secs:0,left:0,round:e.round+1}}
+ send(c,{t:'end',chain:e.chain,words:e.words,streak:e.streak,turn:e.turn,msg,clk})};
 const addEnd=(e,n)=>{e.xp=Math.min(ENDCAP,e.xp+n)};
 function eh(e,ev){e.hist=e.hist||[];if(!e.hist.length)e.hist.push({k:'r',w:e.chain[0]});if(e.hist.length<400)e.hist.push(ev)}
-function finishEnd(c,notify){const e=c.end;if(!e)return;c.end=null;const amt=Math.round(e.xp*c.u.mult);if(amt>0)addXp(c,amt);if(e.words>0||amt>0)logGame(c.u,{k:'endless',words:e.words,best:e.best,xp:amt,hist:e.hist||[]});
- if(notify)send(c,{t:'endover',words:e.words,best:e.best,xp:amt,mult:c.u.mult,capped:e.xp>=ENDCAP});lobby()}
+function finishEnd(c,notify){const e=c.end;if(!e)return;clearTimeout(e.tm);c.end=null;const amt=Math.round(e.xp*c.u.mult);if(amt>0)addXp(c,amt);if(e.words>0||amt>0)logGame(c.u,{k:'endless',words:e.words,best:e.best,xp:amt,hist:e.hist||[]});
+ if(notify)send(c,{t:'endover',words:e.words,best:e.best,xp:amt,mult:c.u.mult,capped:e.xp>=ENDCAP,clock:!!e.clock,timeout:!!e.timeout,rounds:e.round|0});lobby()}
 const STOP=new Set('the and has have had was were are been being not but for with from that this these those you your they them their its his her our out about into over than then just also very too more most some any all each every other such only own same what which who whom when where why how there here can will would should could may might must does did get got let say said'.split(' '));
 const dmn=async(q,max)=>{const k='n|'+q+max;if(cache.has(k))return cache.get(k);try{const r=await fetch('https://api.datamuse.com/words?md=p&max='+max+'&'+q);const j=(await r.json()).filter(x=>x.tags&&x.tags.some(t=>t=='n')).map(x=>x.word);cache.set(k,j);return j}catch{return[]}};
 async function botMove(c){const e=c.end;if(!e)return;const last=e.chain.at(-1);let pick=null;
@@ -739,14 +743,15 @@ const handlers={
  reportdone(c,m){if(!isMod(c))return;const r=db.reports.find(x=>x.id===m.id);if(!r||r.status!=='open'||(r.tmod&&!c.u.owner))return;r.status='resolved';r.by2=dn(c.u);save();
   if(r.byAcct)inboxAdd(r.by,true,{kind:'report',text:'✅ Thanks! Your report'+(r.target?' about '+r.tdn:'')+' was reviewed by the team.'});pushReports()},
  signout(c,m){if(m.tk&&c.u&&db.tokens[m.tk]===c.u.name){delete db.tokens[m.tk];save()}logout(c);send(c,{t:'loggedout'})},
- endstart(c){if(c.bt||c.watch||c.end||c.plob)return;if(c.pend){clearTimeout(c.pend.tm);c.pend=null}c.end={chain:[startWord()],xp:0,words:0,streak:0,best:0,turn:'you',busy:false};esend(c,'Go! Say a word that connects.');lobby()},
+ endstart(c,m){if(c.bt||c.watch||c.end||c.plob)return;if(c.pend){clearTimeout(c.pend.tm);c.pend=null}const clock=!!(m&&m.clock);c.end={chain:[startWord()],xp:0,words:0,streak:0,best:0,turn:'you',busy:false,clock,round:0};esend(c,clock?'Beat the clock! Say a word that connects.':'Go! Say a word that connects.');lobby()},
  async endsubmit(c,m){const e=c.end;if(!e||e.turn!=='you'||e.busy)return;const w=String(m.word||'').toLowerCase().trim();
+  if(e.clock&&Date.now()>e.dl+400)return;
   if(!/^[a-z]{3,20}$/.test(w))return flash(c,/^[a-z]{1,2}$/.test(w)?'Words must be at least 3 letters long':'One word, letters only','bad');
   if(filter.check(w)){flash(c,'That word does not count.','bad');return strike(c)}
   if(e.xp>=ENDCAP)return flash(c,'You hit the XP cap for this run. Press Stop to collect!','warn');
   e.busy=true;const ok=!e.chain.includes(w)&&await rel(e.chain.at(-1),w);e.busy=false;if(c.end!==e)return;
-  if(!ok){flash(c,'That is unrelated!','bad');eh(e,{k:'x',w,by:'you'});e.chain=[startWord()];e.hist.push({k:'r',w:e.chain[0]});e.streak=0;return esend(c,'Oops, that did not connect. New word!')}
-  eh(e,{k:'w',w,by:'you'});e.chain.push(w);e.words++;e.streak++;e.best=Math.max(e.best,e.streak);addEnd(e,ENDWORD);e.turn='bot';esend(c,'✅ Nice one!');setTimeout(()=>botMove(c),1000+Math.random()*1500)},
+  if(!ok){flash(c,'That is unrelated!','bad');eh(e,{k:'x',w,by:'you'});e.chain=[startWord()];e.hist.push({k:'r',w:e.chain[0]});e.streak=0;e.keep=true;return esend(c,'Oops, that did not connect. New word!')}
+  eh(e,{k:'w',w,by:'you'});e.chain.push(w);e.words++;e.streak++;e.best=Math.max(e.best,e.streak);addEnd(e,ENDWORD+(e.clock?Math.min(e.round,7):0));if(e.clock)e.round++;clearTimeout(e.tm);e.turn='bot';esend(c,'✅ Nice one!');setTimeout(()=>botMove(c),1000+Math.random()*1500)},
  endstop(c){finishEnd(c,true)},
  rooms(c){if(c.acct)pushRooms([c.u.name])},
  roomnew(c,m){if(!c.acct)return flash(c,'Sign up for an account to use chatrooms','bad');if(Date.now()-(c.lastRoom||0)<5000)return flash(c,'Slow down a little','warn');
